@@ -158,6 +158,78 @@ class LedgerCsvTest extends TestCase {
     $this->assertSame('2026-05-05,,,Checking,Asset,-0.01,,3', $lines[1]);
   }
 
+  public function testNeutralizesSpreadsheetFormulaTextFieldsButNotNumericValue() {
+    $csv = LedgerCsv::build([
+      $this->row([
+        'date' => '2026-01-01',
+        'tx_description' => '=HYPERLINK("http://evil","click")',
+        'split_description' => '+2+2',
+        'account_name' => '@SUM(A1:A9)',
+        'account_type' => 3,
+        'value' => '-10.0000',
+        'transaction_id' => 1
+      ]),
+      $this->row([
+        'date' => '2026-01-02',
+        'tx_description' => 'Whitespace lead',
+        'split_description' => ' =1+1',
+        'account_name' => 'Checking',
+        'account_type' => 0,
+        'value' => '25.5000',
+        'transaction_id' => 2
+      ]),
+      $this->row([
+        'date' => '2026-01-03',
+        'tx_description' => 'Tab led',
+        'split_description' => "\tcmd=1",
+        'account_name' => 'Checking',
+        'account_type' => 0,
+        'value' => '1.0000',
+        'transaction_id' => 3
+      ]),
+      $this->row([
+        'date' => '2026-01-04',
+        'tx_description' => 'Counter account',
+        'split_description' => '',
+        'account_name' => 'Checking',
+        'account_type' => 0,
+        'value' => '2.0000',
+        'transaction_id' => 4
+      ]),
+      $this->row([
+        'date' => '2026-01-04',
+        'tx_description' => 'Counter account',
+        'split_description' => '',
+        'account_name' => ' =SUM(A1:A9)',
+        'account_type' => 3,
+        'value' => '3.0000',
+        'transaction_id' => 4
+      ])
+    ]);
+
+    $lines = explode("\n", substr($csv, 3));
+    $this->assertSame(
+      '2026-01-01,"\'=HYPERLINK(""http://evil"",""click"")",\'+2+2,\'@SUM(A1:A9),Expense,-10.00,,1',
+      $lines[1]
+    );
+    $this->assertSame(
+      '2026-01-02,Whitespace lead,\' =1+1,Checking,Asset,25.50,,2',
+      $lines[2]
+    );
+    $this->assertSame(
+      "2026-01-03,Tab led,'\tcmd=1,Checking,Asset,1.00,,3",
+      $lines[3]
+    );
+    $this->assertSame(
+      '2026-01-04,Counter account,,Checking,Asset,2.00,\' =SUM(A1:A9),4',
+      $lines[4]
+    );
+    $this->assertSame(
+      '2026-01-04,Counter account,,\' =SUM(A1:A9),Expense,3.00,Checking,4',
+      $lines[5]
+    );
+  }
+
   /**
    * @param array<string, mixed> $overrides
    * @return array<string, mixed>

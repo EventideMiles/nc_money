@@ -31,6 +31,10 @@ class LedgerCsv {
     3 => 'Expense'
   ];
 
+  // description, split_description, account, counter_accounts; the numeric
+  // value column (index 5) is exempt so a leading '-' is kept.
+  private const FORMULA_NEUTRALIZED_COLUMNS = [1, 2, 3, 6];
+
   /**
    * Build the complete CSV document (UTF-8 BOM + header + one row per split).
    *
@@ -78,10 +82,20 @@ class LedgerCsv {
    * @param array<int, string> $fields
    */
   private static function encodeRow(array $fields): string {
-    return implode(',', array_map([self::class, 'encodeField'], $fields));
+    $encoded = [];
+    foreach ($fields as $index => $field) {
+      $neutralize = in_array($index, self::FORMULA_NEUTRALIZED_COLUMNS, true);
+      $encoded[] = self::encodeField($field, $neutralize);
+    }
+
+    return implode(',', $encoded);
   }
 
-  private static function encodeField(string $field): string {
+  private static function encodeField(string $field, bool $neutralizeFormula): string {
+    if ($neutralizeFormula && preg_match('/^\s*[=+\-@\t\r]/', $field) === 1) {
+      $field = "'" . $field;
+    }
+
     if (strpbrk($field, ",\"\r\n") === false) {
       return $field;
     }

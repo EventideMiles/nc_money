@@ -257,6 +257,25 @@ describe('buildTaxSummaryCsv', () => {
     expect(lines[2]).toBe(`expense,schc_08,${labelFor('schc_08')},Ads,1.01`);
     expect(lines[3]).toBe('');
   });
+
+  it('neutralizes spreadsheet formula prefixes in text fields but not the value column', () => {
+    const accounts = [
+      account({
+        id: 1,
+        name: '=HYPERLINK("http://evil","click")',
+        type: AccountTypeType.INCOME,
+        extraData: { taxCategory: 'schc_01' },
+        stats: statsForYear(2025, { 1: -10 })
+      })
+    ];
+
+    const csv = buildTaxSummaryCsv(summarizeTaxCategories(accounts, 1, 2025));
+    const lines = csv.slice(1).split('\n');
+
+    expect(lines[1]).toBe(
+      `income,schc_01,${labelFor('schc_01')},"'=HYPERLINK(""http://evil"",""click"")",-10.00`
+    );
+  });
 });
 
 describe('summarizeTaxCategories quarterly periods', () => {

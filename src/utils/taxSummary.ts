@@ -420,12 +420,24 @@ export function buildTaxSummaryCsv(summary: TaxSummary): string {
 
   return (
     '\uFEFF' +
-    rows.map((row) => row.map(escapeCsvField).join(',')).join('\n') +
+    rows
+      .map((row) =>
+        row.map((field, index) => escapeCsvField(field, index)).join(',')
+      )
+      .join('\n') +
     '\n'
   );
 }
 
-function escapeCsvField(field: string): string {
+const CSV_VALUE_COLUMN_INDEX = 4;
+const FORMULA_INJECTION_PATTERN = /^\s*[=+\-@\t\r]/;
+
+function escapeCsvField(field: string, columnIndex: number): string {
+  const neutralize = columnIndex !== CSV_VALUE_COLUMN_INDEX;
+  if (neutralize && FORMULA_INJECTION_PATTERN.test(field)) {
+    field = `'${field}`;
+  }
+
   if (!/[",\r\n]/.test(field)) return field;
   return `"${field.replace(/"/g, '""')}"`;
 }

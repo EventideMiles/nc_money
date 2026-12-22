@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeImportTransactionValue, NumberUtils } from './numberUtils';
+import {
+  computeImportTransactionValue,
+  formatImportHashValue,
+  NumberUtils
+} from './numberUtils';
 
 describe('NumberUtils', () => {
   describe('formatNumber', () => {
@@ -191,6 +195,36 @@ describe('NumberUtils', () => {
       expect(
         hashInput(computeImportTransactionValue({ amount: -100 }))
       ).to.equal(hashInput(computeImportTransactionValue({ debit: 100 })));
+    });
+  });
+
+  describe('formatImportHashValue', () => {
+    it('should keep existing <=4dp hash inputs unchanged', () => {
+      expect(formatImportHashValue(100)).to.equal('100');
+      expect(formatImportHashValue(-12.5)).to.equal('-12.5');
+      expect(formatImportHashValue(1.005)).to.equal('1.005');
+      expect(formatImportHashValue(-0)).to.equal('0');
+    });
+
+    it('should round >4dp values to 4dp half away from zero', () => {
+      expect(formatImportHashValue(1.234567)).to.equal('1.2346');
+      expect(formatImportHashValue(-1.234567)).to.equal('-1.2346');
+      expect(formatImportHashValue(1.23455)).to.equal('1.2346');
+    });
+
+    it('should match the stored split hash component for a >4dp import', () => {
+      const existingHash = (storedValue: number): string =>
+        `2025-01-15-Coffee-${formatImportHashValue(storedValue)}`;
+      const newHash = (value: number): string =>
+        `2025-01-15-Coffee-${formatImportHashValue(value)}`;
+
+      // Server stores the source split value (-transaction.value) as DECIMAL(19,4).
+      expect(
+        newHash(-computeImportTransactionValue({ amount: 1.234567 }))
+      ).to.equal(existingHash(1.2346));
+      expect(
+        newHash(-computeImportTransactionValue({ credit: 1.234567 }))
+      ).to.equal(existingHash(1.2346));
     });
   });
 });

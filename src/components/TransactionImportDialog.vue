@@ -187,7 +187,8 @@
 
   import {
     NumberUtils,
-    computeImportTransactionValue
+    computeImportTransactionValue,
+    formatImportHashValue
   } from '../utils/numberUtils';
   import { DateUtils } from '../utils/DateUtils';
 
@@ -556,7 +557,7 @@
     description: string,
     value: number
   ): string {
-    return `${date}-${description}-${value}`;
+    return `${date}-${description}-${formatImportHashValue(value)}`;
   }
 
   async function saveAccountSettings(): Promise<void> {

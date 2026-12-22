@@ -26,6 +26,8 @@
 - Background cleanup job no longer deletes a newly created transaction in the gap before its first split is saved (split-less transactions younger than one hour are kept)
 - Settings update validates all values before saving any, so a too-long value no longer leaves earlier settings partially saved
 - `build/upload.js` operator-precedence fix (`(res.statusCode ?? 0) >= 400`) so a successful app store upload no longer throws
+- CSV exports: neutralize spreadsheet formula injection in ledger and tax summary CSV text fields (fields starting with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'`; the numeric `value` column is exempt so negative amounts are unchanged)
+- Tax summary view: uncategorized accounts are split into income and expense subtotals (income rows displayed inverted like the Income section) instead of one mixed-sign total
 
 ## [0.33.2] - 2026-11-14
 

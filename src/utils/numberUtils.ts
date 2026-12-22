@@ -158,3 +158,23 @@ export function computeImportTransactionValue({
     (!Number.isNaN(debit) ? debit : 0.0)
   );
 }
+
+/**
+ * Formats the value component of the CSV import dedup hash.
+ *
+ * The server stores split values as DECIMAL(19,4) (normalized with
+ * MoneyString::normalize / sprintf('%.4F')) and the API returns the stored
+ * value as a JSON float. Rounding the import-side value to 4 decimal places
+ * half away from zero makes a >4dp import hash equal to the stored split's
+ * hash, while keeping existing <=4dp inputs identical.
+ */
+export function formatImportHashValue(value: number): string {
+  if (!Number.isFinite(value)) return String(value);
+
+  const rounded = Number(
+    roundDecimalStringHalfAwayFromZero(Math.abs(value).toFixed(4), 4)
+  );
+  const signed = value < 0 && rounded !== 0 ? -rounded : rounded;
+
+  return String(signed);
+}

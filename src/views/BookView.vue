@@ -77,15 +77,17 @@
   async function handleDownloadLedger(): Promise<void> {
     isDownloading.value = true;
     try {
+      const effectiveFromDate = fromDate.value || `${currentYear}-01-01`;
+      const effectiveToDate = toDate.value || `${currentYear}-12-31`;
       const blob = await reportApiService.getLedgerCsv(
         props.bookId,
-        fromDate.value,
-        toDate.value
+        effectiveFromDate,
+        effectiveToDate
       );
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `money-ledger-book-${props.bookId}-${fromDate.value}-${toDate.value}.csv`;
+      link.download = `money-ledger-book-${props.bookId}-${effectiveFromDate}-${effectiveToDate}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();

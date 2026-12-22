@@ -363,21 +363,49 @@
             {{ t('money', 'Set a tax category to map them.') }}
           </p>
           <div
-            v-for="category in summary.uncategorized"
+            v-for="category in uncategorizedGroups"
             :key="category.categoryId"
             class="mb-2"
           >
-            <div class="flex justify-between font-semibold">
-              <span>{{ category.label }}</span>
-              <CurrencyText :value="category.total" />
+            <div
+              v-if="category.incomeAccounts.length"
+              class="mb-2"
+            >
+              <div class="flex justify-between font-semibold">
+                <span>{{ t('money', 'Income') }}</span>
+                <CurrencyText
+                  :value="category.incomeTotal"
+                  :inverted-value="true"
+                />
+              </div>
+              <div
+                v-for="account in category.incomeAccounts"
+                :key="account.id"
+                class="flex justify-between pl-4 text-sm"
+              >
+                <span>{{ account.name }}</span>
+                <CurrencyText
+                  :value="account.value"
+                  :inverted-value="true"
+                />
+              </div>
             </div>
             <div
-              v-for="account in category.accounts"
-              :key="account.id"
-              class="flex justify-between pl-4 text-sm"
+              v-if="category.expenseAccounts.length"
+              class="mb-2"
             >
-              <span>{{ account.name }}</span>
-              <CurrencyText :value="account.value" />
+              <div class="flex justify-between font-semibold">
+                <span>{{ t('money', 'Expenses') }}</span>
+                <CurrencyText :value="category.expenseTotal" />
+              </div>
+              <div
+                v-for="account in category.expenseAccounts"
+                :key="account.id"
+                class="flex justify-between pl-4 text-sm"
+              >
+                <span>{{ account.name }}</span>
+                <CurrencyText :value="account.value" />
+              </div>
             </div>
           </div>
         </section>
@@ -429,6 +457,7 @@
   import { mdiCalculatorVariantOutline } from '@mdi/js';
 
   import { useAccountStore } from '../stores/accountStore';
+  import { AccountTypeType } from '../stores/accountTypeStore';
 
   import CurrencyText from '../components/CurrencyText.vue';
 
@@ -436,7 +465,8 @@
     buildTaxSummaryCsv,
     FULL_YEAR_MONTHS,
     quarterMonths,
-    summarizeTaxCategories
+    summarizeTaxCategories,
+    type TaxSummaryAccount
   } from '../utils/taxSummary';
 
   const accountStore = useAccountStore();
@@ -505,6 +535,29 @@
       selectedMonths.value
     );
   });
+
+  const uncategorizedGroups = computed(() =>
+    summary.value.uncategorized.map((category) => {
+      const incomeAccounts = category.accounts.filter(
+        (account) =>
+          accountStore.getById(account.id)?.type === AccountTypeType.INCOME
+      );
+      const expenseAccounts = category.accounts.filter(
+        (account) =>
+          accountStore.getById(account.id)?.type !== AccountTypeType.INCOME
+      );
+      const sum = (accounts: Array<TaxSummaryAccount>): number =>
+        accounts.reduce((total, account) => total + account.value, 0);
+
+      return {
+        categoryId: category.categoryId,
+        incomeAccounts,
+        incomeTotal: sum(incomeAccounts),
+        expenseAccounts,
+        expenseTotal: sum(expenseAccounts)
+      };
+    })
+  );
 
   function handleDownloadSummaryCsv(): void {
     try {

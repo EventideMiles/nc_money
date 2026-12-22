@@ -82,6 +82,7 @@ class ReportController extends MoneyController {
       ->innerJoin('b', 'money_accounts', 'a', 'a.id = b.dest_account_id')
       ->where('a.book_id = :book_id')
       ->andWhere('a.user_id = :user_id')
+      ->andWhere('c.user_id = :user_id')
       ->andWhere('c.date >= :from_date')
       ->andWhere('c.date <= :to_date')
       ->orderBy('c.date', 'ASC')
