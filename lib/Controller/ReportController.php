@@ -75,6 +75,7 @@ class ReportController extends MoneyController {
       ->selectAlias('b.description', 'split_description')
       ->selectAlias('a.name', 'account_name')
       ->selectAlias('a.type', 'account_type')
+      ->selectAlias('a.extra_data', 'account_extra_data')
       ->selectAlias('b.value', 'value')
       ->selectAlias('b.transaction_id', 'transaction_id')
       ->from('money_transactions', 'c')

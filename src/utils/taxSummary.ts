@@ -71,6 +71,15 @@ export type SalesTaxSubtotal = {
   accounts: Array<SalesTaxAccount>;
 };
 
+export type TaxSummaryTypeMismatch = {
+  accountId: number;
+  accountName: string;
+  accountType: AccountTypeType;
+  categoryId: string;
+  categoryLabel: string;
+  section: TaxCategorySection;
+};
+
 export type TaxSummary = {
   bookId: number;
   year: number;
@@ -83,6 +92,7 @@ export type TaxSummary = {
   incomeTotal: number;
   expenseTotal: number;
   netProfit: number;
+  typeMismatches: Array<TaxSummaryTypeMismatch>;
   estimatedTaxes: Array<EstimatedTaxSubtotal>;
   salesTax: SalesTaxSubtotal | null;
 };
@@ -90,6 +100,7 @@ export type TaxSummary = {
 type AccountClassification = {
   category: TaxCategory | undefined;
   uncategorized: boolean;
+  typeMismatch: boolean;
 };
 
 /**
@@ -158,18 +169,46 @@ export function balanceAt(
   return latest?.balance ?? 0;
 }
 
+function isSectionCongruent(
+  category: TaxCategory,
+  accountType: AccountTypeType
+): boolean {
+  switch (category.section) {
+    case 'income':
+      return accountType === AccountTypeType.INCOME;
+    case 'expense':
+      return accountType === AccountTypeType.EXPENSE;
+    case 'excluded':
+      // Excluded categories legitimately sit on Liability accounts and on
+      // Expense-type quarantine accounts.
+      return (
+        accountType === AccountTypeType.LIABILITY ||
+        accountType === AccountTypeType.EXPENSE
+      );
+    case 'balance_sheet':
+      return (
+        accountType === AccountTypeType.ASSET ||
+        accountType === AccountTypeType.LIABILITY
+      );
+  }
+}
+
 function classifyAccount(account: Account): AccountClassification {
   const rawCategory = account.extraData?.taxCategory;
 
   if (typeof rawCategory === 'string' && rawCategory.length > 0) {
     const category = getTaxCategory(rawCategory);
     return category
-      ? { category, uncategorized: false }
-      : { category: undefined, uncategorized: true };
+      ? {
+          category,
+          uncategorized: false,
+          typeMismatch: !isSectionCongruent(category, account.type)
+        }
+      : { category: undefined, uncategorized: true, typeMismatch: false };
   }
 
   if (rawCategory !== undefined && rawCategory !== null && rawCategory !== '') {
-    return { category: undefined, uncategorized: true };
+    return { category: undefined, uncategorized: true, typeMismatch: false };
   }
 
   if (
@@ -178,7 +217,8 @@ function classifyAccount(account: Account): AccountClassification {
   ) {
     return {
       category: getTaxCategory('balance_sheet_only'),
-      uncategorized: false
+      uncategorized: false,
+      typeMismatch: false
     };
   }
 
@@ -187,11 +227,15 @@ function classifyAccount(account: Account): AccountClassification {
   if (prefix) {
     const category = getTaxCategory(`schc_${prefix}`);
     if (category) {
-      return { category, uncategorized: false };
+      return {
+        category,
+        uncategorized: false,
+        typeMismatch: !isSectionCongruent(category, account.type)
+      };
     }
   }
 
-  return { category: undefined, uncategorized: true };
+  return { category: undefined, uncategorized: true, typeMismatch: false };
 }
 
 /**
@@ -206,8 +250,15 @@ function classifyAccount(account: Account): AccountClassification {
  * Estimated-tax accounts (`excluded_est_tax_fed` / `excluded_est_tax_state`)
  * report recorded payments in the period plus the cumulative recorded balance
  * at period end. Sales tax (`excluded_sales_tax_payable`) reports the net
- * change in period and the outstanding balance at period end. Monthly stats
- * only store net flows, so gross collected/remitted splits are not derivable.
+ * change in period and the outstanding balance at period end, negated from
+ * the raw account values so they read as collected minus remitted: balanced
+ * receipt splits credit the payable negatively and remittances debit it
+ * positively. Monthly stats only store net flows, so gross collected/remitted
+ * splits are not derivable.
+ *
+ * Accounts whose type disagrees with their category section are collected in
+ * `typeMismatches` as a warning; their values still accumulate by category
+ * section exactly as before (no hard filtering).
  */
 export function summarizeTaxCategories(
   accounts: Array<Account>,
@@ -222,6 +273,7 @@ export function summarizeTaxCategories(
   const uncategorizedAccounts: Array<TaxSummaryAccount> = [];
   const estimatedTaxAccounts = new Map<string, Array<EstimatedTaxAccount>>();
   const salesTaxAccounts: Array<SalesTaxAccount> = [];
+  const typeMismatches: Array<TaxSummaryTypeMismatch> = [];
   let incomeTotal = 0;
   let expenseTotal = 0;
 
@@ -229,7 +281,7 @@ export function summarizeTaxCategories(
     if (account.bookId !== bookId) continue;
 
     const value = getPeriodValue(account, year, periodMonths);
-    const { category, uncategorized } = classifyAccount(account);
+    const { category, uncategorized, typeMismatch } = classifyAccount(account);
 
     if (category && ESTIMATED_TAX_CATEGORY_IDS.includes(category.id)) {
       const entries = estimatedTaxAccounts.get(category.id) ?? [];
@@ -241,15 +293,28 @@ export function summarizeTaxCategories(
       });
       estimatedTaxAccounts.set(category.id, entries);
     } else if (category?.id === SALES_TAX_CATEGORY_ID) {
+      // Raw payable splits are negative when tax is collected and positive
+      // when remitted, so negate to report collected minus remitted.
       salesTaxAccounts.push({
         id: account.id,
         name: account.name,
-        periodNetChange: value,
-        outstandingBalance: balanceAt(account, year, periodEndMonth)
+        periodNetChange: 0 - value,
+        outstandingBalance: 0 - balanceAt(account, year, periodEndMonth)
       });
     }
 
     if (value === 0) continue;
+
+    if (typeMismatch && category) {
+      typeMismatches.push({
+        accountId: account.id,
+        accountName: account.name,
+        accountType: account.type,
+        categoryId: category.id,
+        categoryLabel: category.label,
+        section: category.section
+      });
+    }
 
     const summaryAccount: TaxSummaryAccount = {
       id: account.id,
@@ -379,6 +444,7 @@ export function summarizeTaxCategories(
     incomeTotal,
     expenseTotal,
     netProfit: 0 - incomeTotal - expenseTotal,
+    typeMismatches,
     estimatedTaxes,
     salesTax
   };
@@ -389,9 +455,19 @@ export function buildTaxSummaryCsv(summary: TaxSummary): string {
     ['section', 'category', 'label', 'account', 'value']
   ];
 
+  const formatValue = (value: number, invertedValue = false): string =>
+    NumberUtils.formatNumber(value, {
+      decimals: 2,
+      decimalSeparator: '.',
+      groupBy: 1000,
+      groupSeparator: '',
+      invertedValue
+    });
+
   const appendCategories = (
     section: TaxSummarySection,
-    categories: Array<TaxSummaryCategory>
+    categories: Array<TaxSummaryCategory>,
+    invertedValue = false
   ): void => {
     for (const category of categories) {
       for (const account of category.accounts) {
@@ -400,23 +476,41 @@ export function buildTaxSummaryCsv(summary: TaxSummary): string {
           category.categoryId,
           category.label,
           account.name,
-          NumberUtils.formatNumber(account.value, {
-            decimals: 2,
-            decimalSeparator: '.',
-            groupBy: 1000,
-            groupSeparator: '',
-            invertedValue: false
-          })
+          formatValue(account.value, invertedValue)
         ]);
       }
     }
   };
 
-  appendCategories('income', summary.incomeLines);
+  // Match the view presentation: income is inverted so receipts print
+  // positive, while excluded/balance-sheet/uncategorized rows stay raw-signed.
+  appendCategories('income', summary.incomeLines, true);
   appendCategories('expense', summary.expenseLines);
   appendCategories('excluded', summary.excluded);
   appendCategories('balance_sheet', summary.balanceSheet);
   appendCategories('uncategorized', summary.uncategorized);
+
+  rows.push([
+    'total',
+    'income_total',
+    t('money', 'Total income'),
+    '',
+    formatValue(summary.incomeTotal, true)
+  ]);
+  rows.push([
+    'total',
+    'expense_total',
+    t('money', 'Total expenses'),
+    '',
+    formatValue(summary.expenseTotal)
+  ]);
+  rows.push([
+    'total',
+    'net_profit',
+    t('money', 'Net profit'),
+    '',
+    formatValue(summary.netProfit)
+  ]);
 
   return (
     '\uFEFF' +

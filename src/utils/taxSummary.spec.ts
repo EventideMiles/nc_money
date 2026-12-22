@@ -72,7 +72,9 @@ describe('summarizeTaxCategories', () => {
         name: 'Sales tax payable',
         type: AccountTypeType.LIABILITY,
         extraData: { taxCategory: 'excluded_sales_tax_payable' },
-        stats: statsForYear(2025, { 6: 40 })
+        // Natural balanced recording: collecting tax splits negative onto
+        // the payable liability.
+        stats: statsForYear(2025, { 6: -40 })
       }),
       account({
         id: 9,
@@ -123,7 +125,7 @@ describe('summarizeTaxCategories', () => {
       'excluded_sales_tax_payable'
     ]);
     expect(summary.excluded.map((line) => line.total)).toEqual([
-      500, 250, 100, 40
+      500, 250, 100, -40
     ]);
 
     expect(summary.balanceSheet).toHaveLength(1);
@@ -194,6 +196,135 @@ describe('summarizeTaxCategories', () => {
     expect(summary.netProfit).toBe(35);
   });
 
+  it('resolves the added Schedule C line categories and treats returns as a reduction of gross receipts', () => {
+    expect(getTaxCategory('schc_02')).toMatchObject({
+      label: 'Line 2: Returns and allowances',
+      section: 'income'
+    });
+    expect(getTaxCategory('schc_10')).toMatchObject({
+      label: 'Line 10: Commissions and fees',
+      section: 'expense'
+    });
+    expect(getTaxCategory('schc_13')).toMatchObject({
+      label: 'Line 13: Depreciation and section 179 expense deduction',
+      section: 'expense'
+    });
+    expect(getTaxCategory('schc_30')).toMatchObject({
+      label: 'Line 30: Expenses for business use of home',
+      section: 'expense'
+    });
+
+    const summary = summarizeTaxCategories(
+      [
+        account({
+          id: 1,
+          name: 'Client revenue',
+          type: AccountTypeType.INCOME,
+          extraData: { taxCategory: 'schc_01' },
+          stats: statsForYear(2025, { 1: -1000 })
+        }),
+        account({
+          id: 2,
+          name: 'Refunds issued',
+          type: AccountTypeType.INCOME,
+          extraData: { taxCategory: 'schc_02' },
+          stats: statsForYear(2025, { 2: 100 })
+        }),
+        account({
+          id: 3,
+          name: '10 Commissions',
+          type: AccountTypeType.EXPENSE,
+          stats: statsForYear(2025, { 3: 30 })
+        }),
+        account({
+          id: 4,
+          name: '13 Depreciation',
+          type: AccountTypeType.EXPENSE,
+          stats: statsForYear(2025, { 4: 20 })
+        }),
+        account({
+          id: 5,
+          name: '30 Home office',
+          type: AccountTypeType.EXPENSE,
+          stats: statsForYear(2025, { 5: 25 })
+        })
+      ],
+      1,
+      2025
+    );
+
+    expect(
+      summary.incomeLines.map((line) => [line.categoryId, line.total])
+    ).toEqual([
+      ['schc_01', -1000],
+      ['schc_02', 100]
+    ]);
+    expect(
+      summary.expenseLines.map((line) => [line.categoryId, line.total])
+    ).toEqual([
+      ['schc_10', 30],
+      ['schc_13', 20],
+      ['schc_30', 25]
+    ]);
+    expect(summary.typeMismatches).toEqual([]);
+    expect(summary.incomeTotal).toBe(-900);
+    expect(summary.expenseTotal).toBe(75);
+    expect(summary.netProfit).toBe(825);
+  });
+
+  it('warns when an account type disagrees with its category section without changing totals', () => {
+    const summary = summarizeTaxCategories(
+      [
+        account({
+          id: 1,
+          name: 'Client revenue',
+          type: AccountTypeType.INCOME,
+          extraData: { taxCategory: 'schc_01' },
+          stats: statsForYear(2025, { 1: -400 })
+        }),
+        account({
+          id: 2,
+          name: 'Advertising recorded as income',
+          type: AccountTypeType.INCOME,
+          extraData: { taxCategory: 'schc_08' },
+          stats: statsForYear(2025, { 1: -120 })
+        }),
+        account({
+          id: 3,
+          name: 'Owner draws',
+          type: AccountTypeType.LIABILITY,
+          extraData: { taxCategory: 'excluded_member_capital' },
+          stats: statsForYear(2025, { 1: 50 })
+        }),
+        account({
+          id: 4,
+          name: 'Quarantine expense',
+          type: AccountTypeType.EXPENSE,
+          extraData: { taxCategory: 'excluded_member_capital' },
+          stats: statsForYear(2025, { 1: 60 })
+        })
+      ],
+      1,
+      2025
+    );
+
+    expect(summary.typeMismatches).toEqual([
+      {
+        accountId: 2,
+        accountName: 'Advertising recorded as income',
+        accountType: AccountTypeType.INCOME,
+        categoryId: 'schc_08',
+        categoryLabel: labelFor('schc_08'),
+        section: 'expense'
+      }
+    ]);
+    expect(summary.incomeLines[0]?.total).toBe(-400);
+    expect(summary.expenseLines[0]?.total).toBe(-120);
+    expect(summary.incomeTotal).toBe(-400);
+    expect(summary.expenseTotal).toBe(-120);
+    expect(summary.netProfit).toBe(520);
+  });
+
   it('returns an empty summary for a year without activity', () => {
     const summary = summarizeTaxCategories(
       [
@@ -252,10 +383,13 @@ describe('buildTaxSummaryCsv', () => {
     const lines = csv.slice(1).split('\n');
     expect(lines[0]).toBe('section,category,label,account,value');
     expect(lines[1]).toBe(
-      `income,schc_01,${labelFor('schc_01')},"Client, ""A""",-1234.56`
+      `income,schc_01,${labelFor('schc_01')},"Client, ""A""",1234.56`
     );
     expect(lines[2]).toBe(`expense,schc_08,${labelFor('schc_08')},Ads,1.01`);
-    expect(lines[3]).toBe('');
+    expect(lines[3]).toBe('total,income_total,Total income,,1234.56');
+    expect(lines[4]).toBe('total,expense_total,Total expenses,,1.01');
+    expect(lines[5]).toBe('total,net_profit,Net profit,,1233.56');
+    expect(lines[6]).toBe('');
   });
 
   it('neutralizes spreadsheet formula prefixes in text fields but not the value column', () => {
@@ -273,7 +407,7 @@ describe('buildTaxSummaryCsv', () => {
     const lines = csv.slice(1).split('\n');
 
     expect(lines[1]).toBe(
-      `income,schc_01,${labelFor('schc_01')},"'=HYPERLINK(""http://evil"",""click"")",-10.00`
+      `income,schc_01,${labelFor('schc_01')},"'=HYPERLINK(""http://evil"",""click"")",10.00`
     );
   });
 });
@@ -430,11 +564,13 @@ describe('estimated tax and sales tax subtotals', () => {
       name: 'Sales tax payable',
       type: AccountTypeType.LIABILITY,
       extraData: { taxCategory: 'excluded_sales_tax_payable' },
+      // Natural balanced recording: collected tax accumulates negative on
+      // the payable liability and remittances accumulate positive.
       stats: statsForYear(2025, {
-        1: { value: 100, balance: 100 },
-        2: { value: -40, balance: 60 },
-        4: { value: 80, balance: 140 },
-        5: { value: -100, balance: 40 }
+        1: { value: -100, balance: -100 },
+        2: { value: 40, balance: -60 },
+        4: { value: -80, balance: -140 },
+        5: { value: 100, balance: -40 }
       })
     })
   ];
@@ -497,7 +633,8 @@ describe('estimated tax and sales tax subtotals', () => {
       }
     ]);
 
-    // Q2 had more remitted (-100) than collected (+80): negative net change.
+    // Q2 had more remitted (+100) than collected (-80): negative net change
+    // of collected minus remitted.
     const q2 = summarizeTaxCategories(accounts, 1, 2025, quarterMonths(2));
     expect(q2.salesTax).toMatchObject({
       periodNetChange: -20,
@@ -534,7 +671,7 @@ describe('estimated tax and sales tax subtotals', () => {
       excluded_member_capital: 400,
       excluded_est_tax_fed: 400,
       excluded_est_tax_state: 100,
-      excluded_sales_tax_payable: 40
+      excluded_sales_tax_payable: -40
     });
 
     const withoutExcludedAccounts = summarizeTaxCategories(
@@ -582,22 +719,22 @@ describe('balanceAt', () => {
       extraData: { taxCategory: 'excluded_sales_tax_payable' },
       stats: {
         ...statsForYear(2024, {
-          11: { value: 25, balance: 25 }
+          11: { value: -25, balance: -25 }
         }),
         ...statsForYear(2025, {
-          2: { value: 75, balance: 100 },
-          5: { value: -40, balance: 60 }
+          2: { value: -75, balance: -100 },
+          5: { value: 40, balance: -60 }
         })
       }
     });
 
     expect(balanceAt(salesTaxAccount, 2024, 10)).toBe(0);
-    expect(balanceAt(salesTaxAccount, 2024, 11)).toBe(25);
-    expect(balanceAt(salesTaxAccount, 2025, 1)).toBe(25);
-    expect(balanceAt(salesTaxAccount, 2025, 3)).toBe(100);
-    expect(balanceAt(salesTaxAccount, 2025, 5)).toBe(60);
-    expect(balanceAt(salesTaxAccount, 2025, 12)).toBe(60);
-    expect(balanceAt(salesTaxAccount, 2026, 4)).toBe(60);
+    expect(balanceAt(salesTaxAccount, 2024, 11)).toBe(-25);
+    expect(balanceAt(salesTaxAccount, 2025, 1)).toBe(-25);
+    expect(balanceAt(salesTaxAccount, 2025, 3)).toBe(-100);
+    expect(balanceAt(salesTaxAccount, 2025, 5)).toBe(-60);
+    expect(balanceAt(salesTaxAccount, 2025, 12)).toBe(-60);
+    expect(balanceAt(salesTaxAccount, 2026, 4)).toBe(-60);
   });
 });
 

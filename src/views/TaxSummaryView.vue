@@ -95,6 +95,33 @@
           }}
         </p>
 
+        <section
+          v-if="summary.typeMismatches.length"
+          class="rounded border border-solid border-[var(--color-warning)] p-3"
+        >
+          <h2 class="mb-2 text-lg">
+            {{ t('money', 'Account type and tax category do not match') }}
+          </h2>
+          <p class="mb-2 text-sm">
+            {{
+              t(
+                'money',
+                'Accounts are summarized by category section; a mismatched type can swing net profit.'
+              )
+            }}
+          </p>
+          <div
+            v-for="mismatch in summary.typeMismatches"
+            :key="mismatch.accountId"
+            class="mb-1"
+          >
+            <div class="flex justify-between text-sm">
+              <span>{{ mismatch.accountName }}</span>
+              <span>{{ mismatch.categoryLabel }}</span>
+            </div>
+          </div>
+        </section>
+
         <section>
           <h2 class="mb-2 text-lg">
             {{ t('money', 'Income') }}
