@@ -67,3 +67,7 @@ To actually see any of this, enable GitHub notifications for Actions and Dependa
 ## User manual
 
 Please see the [wiki](https://github.com/powerpaul17/nc_money/wiki) (coming soon).
+
+## License
+
+Fork modifications copyright (C) 2026 Dalton Sterritt; upstream nc_money copyright remains with its respective authors (principally Paul Tirk). AGPL-3.0-or-later — see LICENSE.md.
