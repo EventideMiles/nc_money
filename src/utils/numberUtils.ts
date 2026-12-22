@@ -167,6 +167,14 @@ export function computeImportTransactionValue({
  * value as a JSON float. Rounding the import-side value to 4 decimal places
  * half away from zero makes a >4dp import hash equal to the stored split's
  * hash, while keeping existing <=4dp inputs identical.
+ *
+ * Known edge (comment only, no behavior change): exact binary ties at 4dp —
+ * values like k/32 (0.03125, 0.15625, ...) where the 5th decimal is an exact
+ * 5 — diverge because JS `toFixed(4)` rounds ties away from zero while PHP's
+ * `sprintf('%.4F')` rounds ties to even on the binary double. That can hash
+ * differently from the stored split and create a duplicate on re-import of
+ * such contrived amounts; realistic <=2dp bank amounts and non-tie >4dp
+ * values agree (cross-probed in review).
  */
 export function formatImportHashValue(value: number): string {
   if (!Number.isFinite(value)) return String(value);

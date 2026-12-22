@@ -51,7 +51,9 @@ For a non-AIO Docker setup, substitute your container name and the path to your 
 
 Do **not** use `occ app:install money` for this fork: `app:install` pulls the app from the Nextcloud App Store, and this fork reuses the store app's id (`money`) without being published there, so it would fetch the upstream app instead of these files. For the same reason, avoid `occ app:update --all` and AIO's automatic app updates for `money`, which can overwrite the sideloaded fork with the app-store build.
 
-To update, replace the contents of `custom_apps/money` with a newer tarball; see [Keeping this fork updated](#keeping-this-fork-updated) for the CI that watches Nextcloud compatibility.
+### Upgrading
+
+Back up Nextcloud and the app directory first, then replace the contents of `custom_apps/money` with a newer tarball and run `php occ upgrade`: schema migrations (such as the DECIMAL conversion) apply automatically and preserve data. Never use `occ app:update` or `occ app:install` for this fork — the store build would overwrite it. See [Keeping this fork updated](#keeping-this-fork-updated) for the CI that watches Nextcloud compatibility.
 
 ## Keeping this fork updated
 
