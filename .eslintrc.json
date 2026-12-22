@@ -23,7 +23,7 @@
   ],
   "parser": "vue-eslint-parser",
   "parserOptions": {
-    "project": "tsconfig.json",
+    "project": "tsconfig.eslint.json",
     "parser": {
       "ts": "@typescript-eslint/parser",
       "js": "@typescript-eslint/parser"

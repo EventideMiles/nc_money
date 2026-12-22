@@ -2,6 +2,11 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+/**
+ * @param {string} envName
+ * @param {string} fileName
+ */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- plain JS has no TS return types
 function writeEnvToFile(envName, fileName) {
   const value = process.env[envName];
   if (!value) throw new Error('env variable has no value:' + envName);

@@ -109,7 +109,7 @@
                 :key="index"
                 class="truncate"
               >
-                {{ column.printValue?.(dataItem) ?? dataItem }} &nbsp;
+                {{ formatParsedValue(column, dataItem) }} &nbsp;
               </div>
             </div>
           </div>
@@ -242,7 +242,7 @@
   });
   const fileContent = ref('');
   const availableColumns: Ref<Array<string>> = ref([]);
-  const parsedData: Ref<Array<Record<string, any>>> = ref([]);
+  const parsedData: Ref<Array<Record<string, string>>> = ref([]);
 
   const numberOfImportedTransactions = ref(0);
   const numberOfTransactionsToImport = ref(0);
@@ -443,15 +443,22 @@
     parseFile();
   }
 
+  function formatParsedValue(
+    column: { printValue?(value: unknown): string },
+    dataItem: string | number
+  ): string | number {
+    return column.printValue?.(dataItem) ?? dataItem;
+  }
+
   function parseFile(): void {
-    const records = parse(fileContent.value, {
+    const records = parse<Record<string, string>>(fileContent.value, {
       bom: true,
       columns: true,
       delimiter: columnSeparator.value,
       skipEmptyLines: true
     });
 
-    availableColumns.value = Object.keys(records[0]);
+    availableColumns.value = Object.keys(records[0]!);
     parsedData.value = records;
 
     selectMatchingColumns();
@@ -478,16 +485,22 @@
   }
 
   function updateColumnParsedData(): void {
-    for (const column of Object.values(columns)) {
-      const selectedColumn = column.selectedColumn;
+    updateColumnParsedDataForColumn(columns.date);
+    updateColumnParsedDataForColumn(columns.description);
+    updateColumnParsedDataForColumn(columns.comment);
+    updateColumnParsedDataForColumn(columns.credit);
+    updateColumnParsedDataForColumn(columns.debit);
+  }
 
-      if (!selectedColumn) {
-        column.parsedData = [];
-      } else {
-        column.parsedData = parsedData.value.map((line) =>
-          column.parser(line[selectedColumn])
-        );
-      }
+  function updateColumnParsedDataForColumn<T>(column: Column<T>): void {
+    const selectedColumn = column.selectedColumn;
+
+    if (!selectedColumn) {
+      column.parsedData = [];
+    } else {
+      column.parsedData = parsedData.value.map((line) =>
+        column.parser(line[selectedColumn]!)
+      );
     }
   }
 
@@ -541,6 +554,6 @@
     isValid: boolean;
     validator?: (parsedData: T) => boolean;
     parser: (line: string) => T;
-    printValue?: (value: T) => string;
+    printValue?(value: T): string;
   };
 </script>

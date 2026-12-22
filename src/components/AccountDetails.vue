@@ -3,6 +3,7 @@
     <AccountDetailsHeader
       :account="account"
       :show-shadow="showShadow"
+      @account-updated="handleAccountUpdated"
     />
     <TransactionList
       :book-id="bookId"
@@ -15,7 +16,7 @@
 <script setup lang="ts">
   import { ref, type PropType } from 'vue';
 
-  import type { Account } from '../stores/accountStore';
+  import { useAccountStore, type Account } from '../stores/accountStore';
 
   import AccountDetailsHeader from './AccountDetailsHeader.vue';
   import TransactionList from './TransactionList.vue';
@@ -31,5 +32,15 @@
     }
   });
 
+  const accountStore = useAccountStore();
+
   const showShadow = ref(false);
+
+  function handleAccountUpdated(updatedAccount: Account): void {
+    const account = accountStore.getById(updatedAccount.id);
+    if (!account) return;
+
+    account.name = updatedAccount.name;
+    account.description = updatedAccount.description;
+  }
 </script>

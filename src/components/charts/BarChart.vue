@@ -28,7 +28,7 @@
           ticks: {
             color,
             callback: (value) => {
-              if (NumberUtils.areEqual(value, 0.0)) {
+              if (NumberUtils.areEqual(Number(value), 0.0)) {
                 return '';
               }
               return;
@@ -36,7 +36,6 @@
           }
         }
       },
-      borderRadius,
       plugins: {
         tooltip: {
           enabled: false
@@ -48,15 +47,15 @@
           labels: {
             value: {
               anchor: (context) =>
-                (context.dataset.data[context.dataIndex] ?? 0) > 0
+                Number(context.dataset.data[context.dataIndex] ?? 0) > 0
                   ? 'end'
                   : 'start',
               align: (context) =>
-                (context.dataset.data[context.dataIndex] ?? 0) > 0
+                Number(context.dataset.data[context.dataIndex] ?? 0) > 0
                   ? 'end'
                   : 'start',
               display: (context) =>
-                (context.dataset.data[context.dataIndex] ?? 0) !== 0,
+                Number(context.dataset.data[context.dataIndex] ?? 0) !== 0,
               borderRadius: 4,
               padding: 6,
               formatter: (value) =>
@@ -101,9 +100,8 @@
   const settingStore = useSettingStore();
 
   const color = Utils.getValueOfCSSVar('--color-primary-element');
-  const borderRadius = Utils.getValueOfCSSVar('--border-radius-large').replace(
-    'px',
-    ''
+  const borderRadius = Number(
+    Utils.getValueOfCSSVar('--border-radius-large').replace('px', '')
   );
 
   const chartData = computed<ChartData<'bar'>>(() => ({
@@ -111,7 +109,8 @@
     datasets: [
       {
         data: props.data.map((d) => NumberUtils.roundToPrecision(d.value)),
-        backgroundColor: Utils.convertHexToRgba(color)
+        backgroundColor: Utils.convertHexToRgba(color),
+        borderRadius
       }
     ]
   }));

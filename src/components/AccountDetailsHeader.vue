@@ -127,6 +127,10 @@
     }
   });
 
+  const emit = defineEmits<{
+    (event: 'account-updated', account: Account): void;
+  }>();
+
   const showImportTransactionsDialog = ref(false);
 
   const balance = computed(() => {
@@ -194,18 +198,20 @@
   });
 
   async function handleAccountNameModified(newName: string): Promise<void> {
-    props.account.name = newName;
-    await handleAccountModified();
+    await handleAccountModified({ ...props.account, name: newName });
   }
 
   async function handleAccountDescriptionModified(
     newDescription: string
   ): Promise<void> {
-    props.account.description = newDescription;
-    await handleAccountModified();
+    await handleAccountModified({
+      ...props.account,
+      description: newDescription
+    });
   }
 
-  async function handleAccountModified(): Promise<void> {
-    await accountService.updateAccount(props.account);
+  async function handleAccountModified(updatedAccount: Account): Promise<void> {
+    emit('account-updated', updatedAccount);
+    await accountService.updateAccount(updatedAccount);
   }
 </script>

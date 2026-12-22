@@ -6,7 +6,11 @@
       responsive: true,
       maintainAspectRatio: false,
       resizeDelay: 100,
-      pointHoverRadius: 5,
+      elements: {
+        point: {
+          hoverRadius: 5
+        }
+      },
       layout: {
         padding: 30
       },
@@ -37,7 +41,7 @@
           display: (context) =>
             context.active ||
             context.dataIndex === context.dataset.data.length - 1,
-          color: (context) => context.dataset.borderColor,
+          color: (context) => datasetBorderColor(context),
           font: {
             weight: 'bold'
           },
@@ -46,8 +50,7 @@
               anchor: 'start',
               align: 'start',
               display: (context) => context.active,
-              formatter: (value, context) =>
-                context.dataset.labels[context.dataIndex]
+              formatter: (_value, context) => datasetLabel(context)
             },
             value: {
               anchor: 'end',
@@ -72,7 +75,8 @@
   import colors from 'tailwindcss/colors';
 
   import { Line as ChartJSLineChart } from 'vue-chartjs';
-  import type { ChartData } from 'chart.js';
+  import type { ChartData, ChartDataset } from 'chart.js';
+  import type { Context } from 'chartjs-plugin-datalabels';
 
   import { computed, type PropType } from 'vue';
 
@@ -104,6 +108,17 @@
 
   const textColor = Utils.getValueOfCSSVar('--color-main-text');
   const backgroundColor = Utils.getValueOfCSSVar('--color-main-background');
+
+  type DatasetWithLabels = ChartDataset & { labels?: Array<string> };
+
+  function datasetBorderColor(context: Context): string {
+    const borderColor = context.dataset.borderColor;
+    return typeof borderColor === 'string' ? borderColor : textColor;
+  }
+
+  function datasetLabel(context: Context): string | undefined {
+    return (context.dataset as DatasetWithLabels).labels?.[context.dataIndex];
+  }
 
   const chartData = computed<ChartData<'line'>>(() => ({
     labels: props.data.labels,

@@ -34,6 +34,7 @@
             :transaction="item.transaction"
             :account-id="account.id"
             :inverted-value="isInvertedAccount"
+            @transaction-updated="handleTransactionUpdated"
           />
         </DynamicScrollerItem>
       </template>
@@ -188,6 +189,16 @@
     if (endIndex + 10 >= transactions.value.length) {
       await loadMoreTransactions();
     }
+  }
+
+  function handleTransactionUpdated(updatedTransaction: Transaction): void {
+    const transaction = transactions.value.find(
+      (t) => t.id === updatedTransaction.id
+    );
+    if (!transaction) return;
+
+    transaction.date = updatedTransaction.date;
+    transaction.description = updatedTransaction.description;
   }
 
   function transactionIsHeadOfGroup(

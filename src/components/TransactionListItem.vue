@@ -203,6 +203,10 @@
     }
   });
 
+  const emit = defineEmits<{
+    (event: 'transaction-updated', transaction: Transaction): void;
+  }>();
+
   const splits = ref<Array<Split>>([]);
   const transactionIdWatcher = ref<{ stop: () => void } | null>(null);
   const isLoading = ref(false);
@@ -323,20 +327,27 @@
     }
   }
 
-  async function handleTransactionChanged(): Promise<void> {
+  async function handleTransactionChanged(
+    updatedTransaction: Transaction
+  ): Promise<void> {
+    emit('transaction-updated', updatedTransaction);
     isLoading.value = true;
-    await transactionService.updateTransaction(props.transaction);
+    await transactionService.updateTransaction(updatedTransaction);
     isLoading.value = false;
   }
 
   async function handleDateChanged(date: Date): Promise<void> {
-    props.transaction.date = DateUtils.getDateStringForTransaction(date);
-    await handleTransactionChanged();
+    await handleTransactionChanged({
+      ...props.transaction,
+      date: DateUtils.getDateStringForTransaction(date)
+    });
   }
 
   async function handleDescriptionChanged(description: string): Promise<void> {
-    props.transaction.description = description;
-    await handleTransactionChanged();
+    await handleTransactionChanged({
+      ...props.transaction,
+      description
+    });
   }
 
   async function handleValueChanged(value: number): Promise<void> {

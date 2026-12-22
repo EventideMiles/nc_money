@@ -179,6 +179,10 @@
     }
   });
 
+  const emit = defineEmits<{
+    (event: 'book-updated', book: Book): void;
+  }>();
+
   const accountTypes = computed(() => {
     return accountTypeStore.accountTypes;
   });
@@ -194,10 +198,11 @@
   const isLoading = ref(false);
 
   async function handleUpdateBookName(bookName: string): Promise<void> {
-    props.book.name = bookName;
+    const updatedBook = { ...props.book, name: bookName };
+    emit('book-updated', updatedBook);
 
     isLoading.value = true;
-    await bookService.updateBook(props.book);
+    await bookService.updateBook(updatedBook);
     isLoading.value = false;
   }
 

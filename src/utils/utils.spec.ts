@@ -5,7 +5,7 @@ describe('utils', () => {
   describe('upperCaseFirstLetter', () => {
     it('should use upper case for the first letter', () => {
       expect(
-        ['', 'a', 'monthly account'].map(Utils.upperCaseFirstLetter)
+        ['', 'a', 'monthly account'].map((s) => Utils.upperCaseFirstLetter(s))
       ).toEqual(['', 'A', 'Monthly account']);
     });
   });

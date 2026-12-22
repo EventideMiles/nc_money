@@ -3,7 +3,8 @@
     {{ label }}
     <DatePicker
       class="date-input w-full"
-      v-model:value="dateValue"
+      :value="dateValue"
+      @update:value="handleValueUpdate"
       type="date"
       :append-to-body="true"
       :placeholder="placeholder"
@@ -920,6 +921,10 @@
       emit('date-changed', newDateValue);
     }
   });
+
+  function handleValueUpdate(value: Date): void {
+    dateValue.value = value;
+  }
 
   const formatter = {
     stringify: (date: Date): string => dayjs(date).format('L'),

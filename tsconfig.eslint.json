@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "types": ["node"]
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.d.ts",
+    "src/**/*.vue",
+    "src/**/*.js",
+    "build/**/*.js",
+    "postcss.config.js",
+    "tailwind.config.js",
+    "vitest.config.mts"
+  ],
+  "exclude": ["node_modules"]
+}
