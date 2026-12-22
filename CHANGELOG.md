@@ -8,6 +8,8 @@
 - Schedule C summary view: per-year book report grouping income and expense accounts by tax category (with a two-digit line-prefix name fallback), cross-footing net profit and always showing an "Excluded from Schedule C" block for owner draws/member capital, estimated tax payments and sales tax payable
 - Schedule C summary CSV download: export the per-account yearly summary totals as a CSV with 2-decimal values and RFC4180 escaping
 - Signed Amount column in CSV import: the transaction import dialog now accepts a single signed `Amount` column (positive = money in, negative = money out) as an alternative to separate Credit/Debit columns; saved per-account column mappings round-trip the new column choice
+- Schedule C summary quarterly periods: select a calendar quarter (`Q1`–`Q4`) or the full year in the tax summary view, computed purely from the existing monthly account stats (no backend change); quarter totals cross-foot to the full-year total
+- Estimated tax and sales-tax subtotals in the tax summary: estimated-tax accounts show recorded payments in the period plus the cumulative recorded balance at period end (labeled as recorded payments, not a computation of tax owed), and sales tax payable shows the net change in period and outstanding balance at period end (`collected − remitted to date`); gross collected vs remitted splits are not shown because monthly stats only store net flows
 
 ### Changed
 

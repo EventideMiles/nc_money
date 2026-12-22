@@ -9,8 +9,16 @@
           'border-b border-solid border-border-dark pb-3'
         ]"
       >
-        <div class="text-xl text-border-dark">
-          {{ t('money', 'Schedule C summary') }}
+        <div class="flex items-baseline gap-3">
+          <div class="text-xl text-border-dark">
+            {{ t('money', 'Schedule C summary') }}
+          </div>
+          <div
+            v-if="!isEmptyBook"
+            class="text-sm"
+          >
+            {{ periodLabel }}
+          </div>
         </div>
         <div
           v-if="!isEmptyBook"
@@ -31,6 +39,25 @@
                 :value="year"
               >
                 {{ year }}
+              </option>
+            </select>
+          </label>
+          <label class="flex items-center gap-2">
+            {{ t('money', 'Quarter') }}
+            <select
+              v-model.number="selectedQuarter"
+              :class="[
+                'border border-solid border-border bg-main-background text-main-text',
+                'hover:border-primary-element focus:border-primary-element'
+              ]"
+            >
+              <option :value="0">{{ t('money', 'Full year') }}</option>
+              <option
+                v-for="option in quarterOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
               </option>
             </select>
           </label>
@@ -76,7 +103,7 @@
             v-if="!summary.incomeLines.length"
             class="mb-2 text-sm"
           >
-            {{ t('money', 'No income recorded for this year') }}
+            {{ t('money', 'No income recorded for this period') }}
           </div>
           <div
             v-for="category in summary.incomeLines"
@@ -121,7 +148,7 @@
             v-if="!summary.expenseLines.length"
             class="mb-2 text-sm"
           >
-            {{ t('money', 'No expenses recorded for this year') }}
+            {{ t('money', 'No expenses recorded for this period') }}
           </div>
           <div
             v-for="category in summary.expenseLines"
@@ -190,6 +217,131 @@
             >
               <span>{{ account.name }}</span>
               <CurrencyText :value="account.value" />
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="mb-2 text-lg">
+            {{ t('money', 'Estimated tax payments (recorded)') }}
+          </h2>
+          <p class="mb-2 text-sm">
+            {{
+              t(
+                'money',
+                'Recorded payments only — not a computation of tax owed.'
+              )
+            }}
+          </p>
+          <p class="mb-2 text-sm">
+            {{
+              t('money', 'Cumulative is the recorded balance at period end.')
+            }}
+          </p>
+          <div
+            v-if="!summary.estimatedTaxes.length"
+            class="text-sm"
+          >
+            {{ t('money', 'No estimated tax payment accounts') }}
+          </div>
+          <div
+            v-for="subtotal in summary.estimatedTaxes"
+            :key="subtotal.categoryId"
+            class="mb-3"
+          >
+            <div class="font-semibold">
+              {{ subtotal.label }}
+            </div>
+            <div
+              class="grid grid-cols-[1fr_auto_auto] items-baseline gap-x-4 pl-4 text-sm"
+            >
+              <span></span>
+              <span class="text-right">
+                {{ t('money', 'Recorded payments in period') }}
+              </span>
+              <span class="text-right">
+                {{ t('money', 'Cumulative recorded (balance at period end)') }}
+              </span>
+              <div
+                v-for="account in subtotal.accounts"
+                :key="account.id"
+                class="contents"
+              >
+                <span>{{ account.name }}</span>
+                <CurrencyText :value="account.periodPayments" />
+                <CurrencyText :value="account.cumulativeToDate" />
+              </div>
+              <span class="font-semibold">{{ t('money', 'Total') }}</span>
+              <CurrencyText
+                class="font-semibold"
+                :value="subtotal.periodPayments"
+              />
+              <CurrencyText
+                class="font-semibold"
+                :value="subtotal.cumulativeToDate"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="mb-2 text-lg">
+            {{ t('money', 'Sales tax payable (net)') }}
+          </h2>
+          <p class="mb-2 text-sm">
+            {{
+              t(
+                'money',
+                'Outstanding (collected − remitted to date) at period end and net change in period.'
+              )
+            }}
+          </p>
+          <p class="mb-2 text-sm">
+            {{
+              t(
+                'money',
+                'Gross collected and remitted splits are not derivable from monthly stats.'
+              )
+            }}
+          </p>
+          <div
+            v-if="!summary.salesTax"
+            class="text-sm"
+          >
+            {{ t('money', 'No sales tax payable accounts') }}
+          </div>
+          <div v-else>
+            <div class="font-semibold">
+              {{ summary.salesTax.label }}
+            </div>
+            <div
+              class="grid grid-cols-[1fr_auto_auto] items-baseline gap-x-4 pl-4 text-sm"
+            >
+              <span></span>
+              <span class="text-right">
+                {{ t('money', 'Net change in period') }}
+              </span>
+              <span class="text-right">
+                {{ t('money', 'Outstanding (collected − remitted to date)') }}
+              </span>
+              <div
+                v-for="account in summary.salesTax.accounts"
+                :key="account.id"
+                class="contents"
+              >
+                <span>{{ account.name }}</span>
+                <CurrencyText :value="account.periodNetChange" />
+                <CurrencyText :value="account.outstandingBalance" />
+              </div>
+              <span class="font-semibold">{{ t('money', 'Total') }}</span>
+              <CurrencyText
+                class="font-semibold"
+                :value="summary.salesTax.periodNetChange"
+              />
+              <CurrencyText
+                class="font-semibold"
+                :value="summary.salesTax.outstandingBalance"
+              />
             </div>
           </div>
         </section>
@@ -282,6 +434,8 @@
 
   import {
     buildTaxSummaryCsv,
+    FULL_YEAR_MONTHS,
+    quarterMonths,
     summarizeTaxCategories
   } from '../utils/taxSummary';
 
@@ -296,6 +450,15 @@
 
   const currentYear = new Date().getFullYear();
   const selectedYear = ref(currentYear);
+  // 0 means the full year; 1-4 select a calendar quarter.
+  const selectedQuarter = ref(0);
+
+  const quarterOptions = [
+    { value: 1, label: t('money', 'Q1') },
+    { value: 2, label: t('money', 'Q2') },
+    { value: 3, label: t('money', 'Q3') },
+    { value: 4, label: t('money', 'Q4') }
+  ];
 
   const bookAccounts = computed(() => {
     return accountStore.getByBookId(props.bookId);
@@ -318,11 +481,28 @@
     return Array.from(years).sort((a, b) => b - a);
   });
 
+  const selectedMonths = computed((): Array<number> => {
+    return selectedQuarter.value === 0
+      ? [...FULL_YEAR_MONTHS]
+      : quarterMonths(selectedQuarter.value);
+  });
+
+  const periodLabel = computed((): string => {
+    if (selectedQuarter.value === 0) {
+      return `${selectedYear.value}`;
+    }
+    const option = quarterOptions.find(
+      (entry) => entry.value === selectedQuarter.value
+    );
+    return `${option?.label ?? ''} ${selectedYear.value}`.trim();
+  });
+
   const summary = computed(() => {
     return summarizeTaxCategories(
       bookAccounts.value,
       props.bookId,
-      selectedYear.value
+      selectedYear.value,
+      selectedMonths.value
     );
   });
 
@@ -334,7 +514,9 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `money-tax-summary-book-${props.bookId}-${selectedYear.value}.csv`;
+      const quarterSuffix =
+        selectedQuarter.value === 0 ? '' : `-Q${selectedQuarter.value}`;
+      link.download = `money-tax-summary-book-${props.bookId}-${selectedYear.value}${quarterSuffix}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();

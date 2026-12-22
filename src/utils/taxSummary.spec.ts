@@ -9,7 +9,10 @@ import { AccountTypeType } from '../stores/accountTypeStore';
 
 import { getTaxCategory } from './taxCategories';
 import {
+  balanceAt,
   buildTaxSummaryCsv,
+  FULL_YEAR_MONTHS,
+  quarterMonths,
   summarizeTaxCategories,
   UNCATEGORIZED_CATEGORY_ID
 } from './taxSummary';
@@ -256,6 +259,329 @@ describe('buildTaxSummaryCsv', () => {
   });
 });
 
+describe('summarizeTaxCategories quarterly periods', () => {
+  const accounts = [
+    account({
+      id: 1,
+      name: 'Client revenue',
+      type: AccountTypeType.INCOME,
+      extraData: { taxCategory: 'schc_01' },
+      stats: statsForYear(2025, {
+        1: -100,
+        2: -200,
+        4: -300,
+        7: -50,
+        10: -150
+      })
+    }),
+    account({
+      id: 2,
+      name: '18 Office expenses',
+      type: AccountTypeType.EXPENSE,
+      stats: statsForYear(2025, {
+        1: 20,
+        3: 30,
+        5: 40,
+        8: 10,
+        11: 60
+      })
+    }),
+    account({
+      id: 3,
+      name: 'A1 Business checking',
+      type: AccountTypeType.ASSET,
+      stats: statsForYear(2025, { 2: 500 })
+    })
+  ];
+
+  it('aggregates calendar quarters from monthly stats and cross-foots to the year total', () => {
+    const quarters = [1, 2, 3, 4].map((quarter) =>
+      summarizeTaxCategories(accounts, 1, 2025, quarterMonths(quarter))
+    );
+    const year = summarizeTaxCategories(accounts, 1, 2025);
+
+    expect(quarters.map((quarter) => quarter.months)).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+      [7, 8, 9],
+      [10, 11, 12]
+    ]);
+    expect(quarters.map((quarter) => quarter.incomeTotal)).toEqual([
+      -300, -300, -50, -150
+    ]);
+    expect(quarters.map((quarter) => quarter.expenseTotal)).toEqual([
+      50, 40, 10, 60
+    ]);
+    expect(quarters.map((quarter) => quarter.netProfit)).toEqual([
+      250, 260, 40, 90
+    ]);
+
+    expect(quarters[0]?.incomeLines[0]?.total).toBe(-300);
+    expect(quarters[1]?.expenseLines[0]?.total).toBe(40);
+
+    expect(
+      quarters.reduce((total, quarter) => total + quarter.incomeTotal, 0)
+    ).toBe(year.incomeTotal);
+    expect(
+      quarters.reduce((total, quarter) => total + quarter.expenseTotal, 0)
+    ).toBe(year.expenseTotal);
+    expect(
+      quarters.reduce((total, quarter) => total + quarter.netProfit, 0)
+    ).toBe(year.netProfit);
+    expect(year.incomeTotal).toBe(-800);
+    expect(year.expenseTotal).toBe(160);
+    expect(year.netProfit).toBe(640);
+
+    for (const categoryId of ['schc_01', 'schc_18']) {
+      const quarterTotal = quarters.reduce((total, quarter) => {
+        const line = [...quarter.incomeLines, ...quarter.expenseLines].find(
+          (entry) => entry.categoryId === categoryId
+        );
+        return total + (line?.total ?? 0);
+      }, 0);
+      const yearLine = [...year.incomeLines, ...year.expenseLines].find(
+        (entry) => entry.categoryId === categoryId
+      );
+      expect(quarterTotal).toBe(yearLine?.total);
+    }
+  });
+
+  it('returns the same full-year output with and without an explicit month list', () => {
+    const withDefault = summarizeTaxCategories(accounts, 1, 2025);
+    const withExplicit = summarizeTaxCategories(
+      accounts,
+      1,
+      2025,
+      FULL_YEAR_MONTHS
+    );
+
+    expect(withDefault.months).toEqual(FULL_YEAR_MONTHS);
+    expect(withExplicit).toEqual(withDefault);
+    expect(withDefault.netProfit).toBe(640);
+  });
+});
+
+describe('estimated tax and sales tax subtotals', () => {
+  const accounts = [
+    account({
+      id: 1,
+      name: 'Client revenue',
+      type: AccountTypeType.INCOME,
+      extraData: { taxCategory: 'schc_01' },
+      stats: statsForYear(2025, { 1: -1000, 2: -500, 4: -200 })
+    }),
+    account({
+      id: 2,
+      name: 'Ads',
+      type: AccountTypeType.EXPENSE,
+      extraData: { taxCategory: 'schc_08' },
+      stats: statsForYear(2025, { 1: 200, 4: 50 })
+    }),
+    account({
+      id: 3,
+      name: 'Owner draws',
+      type: AccountTypeType.LIABILITY,
+      extraData: { taxCategory: 'excluded_member_capital' },
+      stats: statsForYear(2025, {
+        1: { value: 300, balance: 300 },
+        4: { value: 100, balance: 400 }
+      })
+    }),
+    account({
+      id: 4,
+      name: 'Estimated taxes paid — Fed',
+      type: AccountTypeType.LIABILITY,
+      extraData: { taxCategory: 'excluded_est_tax_fed' },
+      stats: statsForYear(2025, {
+        2: { value: 250, balance: 250 },
+        4: { value: 150, balance: 400 }
+      })
+    }),
+    account({
+      id: 5,
+      name: 'Estimated taxes paid — State',
+      type: AccountTypeType.LIABILITY,
+      extraData: { taxCategory: 'excluded_est_tax_state' },
+      stats: statsForYear(2025, {
+        1: { value: 100, balance: 100 }
+      })
+    }),
+    account({
+      id: 6,
+      name: 'Sales tax payable',
+      type: AccountTypeType.LIABILITY,
+      extraData: { taxCategory: 'excluded_sales_tax_payable' },
+      stats: statsForYear(2025, {
+        1: { value: 100, balance: 100 },
+        2: { value: -40, balance: 60 },
+        4: { value: 80, balance: 140 },
+        5: { value: -100, balance: 40 }
+      })
+    })
+  ];
+
+  it('reports recorded estimated-tax payments per quarter and cumulative balance at period end', () => {
+    const q1 = summarizeTaxCategories(accounts, 1, 2025, quarterMonths(1));
+    expect(q1.estimatedTaxes.map((subtotal) => subtotal.categoryId)).toEqual([
+      'excluded_est_tax_fed',
+      'excluded_est_tax_state'
+    ]);
+    expect(q1.estimatedTaxes[0]).toMatchObject({
+      label: labelFor('excluded_est_tax_fed'),
+      periodPayments: 250,
+      cumulativeToDate: 250
+    });
+    expect(q1.estimatedTaxes[0]?.accounts).toEqual([
+      {
+        id: 4,
+        name: 'Estimated taxes paid — Fed',
+        periodPayments: 250,
+        cumulativeToDate: 250
+      }
+    ]);
+    expect(q1.estimatedTaxes[1]).toMatchObject({
+      periodPayments: 100,
+      cumulativeToDate: 100
+    });
+
+    const q2 = summarizeTaxCategories(accounts, 1, 2025, quarterMonths(2));
+    expect(q2.estimatedTaxes[0]).toMatchObject({
+      periodPayments: 150,
+      cumulativeToDate: 400
+    });
+    // No state payments in Q2, but the cumulative recorded balance carries forward.
+    expect(q2.estimatedTaxes[1]).toMatchObject({
+      periodPayments: 0,
+      cumulativeToDate: 100
+    });
+
+    const q3 = summarizeTaxCategories(accounts, 1, 2025, quarterMonths(3));
+    expect(q3.estimatedTaxes[0]).toMatchObject({
+      periodPayments: 0,
+      cumulativeToDate: 400
+    });
+  });
+
+  it('reports sales-tax net change in period and outstanding balance with both-direction flows', () => {
+    const q1 = summarizeTaxCategories(accounts, 1, 2025, quarterMonths(1));
+    expect(q1.salesTax).toMatchObject({
+      categoryId: 'excluded_sales_tax_payable',
+      periodNetChange: 60,
+      outstandingBalance: 60
+    });
+    expect(q1.salesTax?.accounts).toEqual([
+      {
+        id: 6,
+        name: 'Sales tax payable',
+        periodNetChange: 60,
+        outstandingBalance: 60
+      }
+    ]);
+
+    // Q2 had more remitted (-100) than collected (+80): negative net change.
+    const q2 = summarizeTaxCategories(accounts, 1, 2025, quarterMonths(2));
+    expect(q2.salesTax).toMatchObject({
+      periodNetChange: -20,
+      outstandingBalance: 40
+    });
+
+    const q3 = summarizeTaxCategories(accounts, 1, 2025, quarterMonths(3));
+    expect(q3.salesTax).toMatchObject({
+      periodNetChange: 0,
+      outstandingBalance: 40
+    });
+
+    const year = summarizeTaxCategories(accounts, 1, 2025);
+    expect(year.salesTax).toMatchObject({
+      periodNetChange: 40,
+      outstandingBalance: 40
+    });
+  });
+
+  it('keeps estimates, sales tax and draws out of profit and leaves full-year excluded totals unchanged', () => {
+    const summary = summarizeTaxCategories(accounts, 1, 2025);
+    expect(summary.incomeTotal).toBe(-1700);
+    expect(summary.expenseTotal).toBe(250);
+    expect(summary.netProfit).toBe(1450);
+
+    expect(
+      Object.fromEntries(
+        summary.excluded.map((category) => [
+          category.categoryId,
+          category.total
+        ])
+      )
+    ).toEqual({
+      excluded_member_capital: 400,
+      excluded_est_tax_fed: 400,
+      excluded_est_tax_state: 100,
+      excluded_sales_tax_payable: 40
+    });
+
+    const withoutExcludedAccounts = summarizeTaxCategories(
+      accounts.filter(
+        (entry) => !(entry.extraData?.taxCategory ?? '').startsWith('excluded_')
+      ),
+      1,
+      2025
+    );
+    expect(withoutExcludedAccounts.incomeTotal).toBe(summary.incomeTotal);
+    expect(withoutExcludedAccounts.expenseTotal).toBe(summary.expenseTotal);
+    expect(withoutExcludedAccounts.netProfit).toBe(summary.netProfit);
+    expect(withoutExcludedAccounts.estimatedTaxes).toEqual([]);
+    expect(withoutExcludedAccounts.salesTax).toBeNull();
+  });
+
+  it('returns null sales tax and no estimates when no matching accounts exist', () => {
+    const summary = summarizeTaxCategories(
+      [
+        account({
+          id: 1,
+          name: 'Client revenue',
+          type: AccountTypeType.INCOME,
+          extraData: { taxCategory: 'schc_01' },
+          stats: statsForYear(2025, { 1: -500 })
+        })
+      ],
+      1,
+      2025,
+      quarterMonths(1)
+    );
+
+    expect(summary.estimatedTaxes).toEqual([]);
+    expect(summary.salesTax).toBeNull();
+    expect(summary.netProfit).toBe(500);
+  });
+});
+
+describe('balanceAt', () => {
+  it('returns the latest balance at or before the requested month across years', () => {
+    const salesTaxAccount = account({
+      id: 1,
+      name: 'Sales tax payable',
+      type: AccountTypeType.LIABILITY,
+      extraData: { taxCategory: 'excluded_sales_tax_payable' },
+      stats: {
+        ...statsForYear(2024, {
+          11: { value: 25, balance: 25 }
+        }),
+        ...statsForYear(2025, {
+          2: { value: 75, balance: 100 },
+          5: { value: -40, balance: 60 }
+        })
+      }
+    });
+
+    expect(balanceAt(salesTaxAccount, 2024, 10)).toBe(0);
+    expect(balanceAt(salesTaxAccount, 2024, 11)).toBe(25);
+    expect(balanceAt(salesTaxAccount, 2025, 1)).toBe(25);
+    expect(balanceAt(salesTaxAccount, 2025, 3)).toBe(100);
+    expect(balanceAt(salesTaxAccount, 2025, 5)).toBe(60);
+    expect(balanceAt(salesTaxAccount, 2025, 12)).toBe(60);
+    expect(balanceAt(salesTaxAccount, 2026, 4)).toBe(60);
+  });
+});
+
 function labelFor(categoryId: string): string {
   const category = getTaxCategory(categoryId);
   if (!category) throw new Error(`Missing tax category ${categoryId}`);
@@ -286,12 +612,15 @@ function account(fixture: AccountFixture): Account {
 
 function statsForYear(
   year: number,
-  values: Record<number, number>
+  values: Record<number, number | { value: number; balance: number }>
 ): Account['stats'] {
   const yearStats: Record<number, MonthlyAccountStats> = {};
 
-  for (const [month, value] of Object.entries(values)) {
-    yearStats[Number(month)] = { value, balance: value };
+  for (const [month, entry] of Object.entries(values)) {
+    yearStats[Number(month)] =
+      typeof entry === 'number'
+        ? { value: entry, balance: entry }
+        : { value: entry.value, balance: entry.balance };
   }
 
   return { [year]: yearStats };

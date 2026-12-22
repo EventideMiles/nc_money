@@ -13,6 +13,16 @@ import {
 
 export const UNCATEGORIZED_CATEGORY_ID = 'uncategorized';
 
+export const FULL_YEAR_MONTHS: Array<number> = [
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+];
+
+const ESTIMATED_TAX_CATEGORY_IDS = [
+  'excluded_est_tax_fed',
+  'excluded_est_tax_state'
+];
+const SALES_TAX_CATEGORY_ID = 'excluded_sales_tax_payable';
+
 const NAME_PREFIX_PATTERN = /^(\d{2})\b/;
 
 export type TaxSummarySection = TaxCategorySection | 'uncategorized';
@@ -31,9 +41,40 @@ export type TaxSummaryCategory = {
   accounts: Array<TaxSummaryAccount>;
 };
 
+export type EstimatedTaxAccount = {
+  id: number;
+  name: string;
+  periodPayments: number;
+  cumulativeToDate: number;
+};
+
+export type EstimatedTaxSubtotal = {
+  categoryId: string;
+  label: string;
+  periodPayments: number;
+  cumulativeToDate: number;
+  accounts: Array<EstimatedTaxAccount>;
+};
+
+export type SalesTaxAccount = {
+  id: number;
+  name: string;
+  periodNetChange: number;
+  outstandingBalance: number;
+};
+
+export type SalesTaxSubtotal = {
+  categoryId: string;
+  label: string;
+  periodNetChange: number;
+  outstandingBalance: number;
+  accounts: Array<SalesTaxAccount>;
+};
+
 export type TaxSummary = {
   bookId: number;
   year: number;
+  months: Array<number>;
   incomeLines: Array<TaxSummaryCategory>;
   expenseLines: Array<TaxSummaryCategory>;
   excluded: Array<TaxSummaryCategory>;
@@ -42,6 +83,8 @@ export type TaxSummary = {
   incomeTotal: number;
   expenseTotal: number;
   netProfit: number;
+  estimatedTaxes: Array<EstimatedTaxSubtotal>;
+  salesTax: SalesTaxSubtotal | null;
 };
 
 type AccountClassification = {
@@ -49,12 +92,70 @@ type AccountClassification = {
   uncategorized: boolean;
 };
 
-function getYearlyValue(account: Account, year: number): number {
+/**
+ * Returns the calendar months of a quarter (Q1 = [1,2,3], ... Q4 = [10,11,12]).
+ * Invalid input falls back to the full year.
+ */
+export function quarterMonths(quarter: number): Array<number> {
+  if (!Number.isInteger(quarter) || quarter < 1 || quarter > 4) {
+    return [...FULL_YEAR_MONTHS];
+  }
+  const startMonth = (quarter - 1) * 3 + 1;
+  return [startMonth, startMonth + 1, startMonth + 2];
+}
+
+function getPeriodValue(
+  account: Account,
+  year: number,
+  months: Array<number>
+): number {
   const yearStats = account.stats?.[year] ?? {};
-  return Object.values(yearStats).reduce(
-    (total, monthStats) => total + (monthStats?.value ?? 0),
-    0
-  );
+  let total = 0;
+
+  for (const month of months) {
+    total += yearStats[month]?.value ?? 0;
+  }
+
+  return total;
+}
+
+/**
+ * Pure equivalent of accountStore.getBalance({ year, month }): the running
+ * balance from the latest monthly stats entry at or before the requested
+ * month, or 0 when no stats exist before it.
+ */
+export function balanceAt(
+  account: Account,
+  year: number,
+  month: number
+): number {
+  let latest: { year: number; month: number; balance: number } | undefined;
+
+  for (const [yearKey, yearStats] of Object.entries(account.stats ?? {})) {
+    const statYear = Number(yearKey);
+    if (!Number.isFinite(statYear)) continue;
+
+    for (const [monthKey, monthStats] of Object.entries(yearStats ?? {})) {
+      const statMonth = Number(monthKey);
+      if (!Number.isFinite(statMonth) || !monthStats) continue;
+      if (statYear > year || (statYear === year && statMonth > month)) {
+        continue;
+      }
+      if (
+        !latest ||
+        statYear > latest.year ||
+        (statYear === latest.year && statMonth > latest.month)
+      ) {
+        latest = {
+          year: statYear,
+          month: statMonth,
+          balance: monthStats.balance
+        };
+      }
+    }
+  }
+
+  return latest?.balance ?? 0;
 }
 
 function classifyAccount(account: Account): AccountClassification {
@@ -94,28 +195,60 @@ function classifyAccount(account: Account): AccountClassification {
 }
 
 /**
- * Pure Schedule C summarizer.
+ * Pure Schedule C summarizer for a year or a restricted month set (quarters).
  *
- * Per-account yearly values are the sum of the server-computed monthly stats
- * values for the year, matching accountStore.getSummary({ year }): income
- * splits accumulate negative and expense splits positive. Net profit is
+ * Per-account period values are the sum of the server-computed monthly stats
+ * values for the selected months, matching accountStore.getSummary({ year }):
+ * income splits accumulate negative and expense splits positive. Net profit is
  * `-(sum income) - (sum expenses)`; excluded and balance-sheet accounts never
  * enter the profit totals.
+ *
+ * Estimated-tax accounts (`excluded_est_tax_fed` / `excluded_est_tax_state`)
+ * report recorded payments in the period plus the cumulative recorded balance
+ * at period end. Sales tax (`excluded_sales_tax_payable`) reports the net
+ * change in period and the outstanding balance at period end. Monthly stats
+ * only store net flows, so gross collected/remitted splits are not derivable.
  */
 export function summarizeTaxCategories(
   accounts: Array<Account>,
   bookId: number,
-  year: number
+  year: number,
+  months: Array<number> = FULL_YEAR_MONTHS
 ): TaxSummary {
+  const periodMonths = [...months].sort((a, b) => a - b);
+  const periodEndMonth = periodMonths.length ? Math.max(...periodMonths) : 1;
+
   const grouped = new Map<string, TaxSummaryCategory>();
   const uncategorizedAccounts: Array<TaxSummaryAccount> = [];
+  const estimatedTaxAccounts = new Map<string, Array<EstimatedTaxAccount>>();
+  const salesTaxAccounts: Array<SalesTaxAccount> = [];
   let incomeTotal = 0;
   let expenseTotal = 0;
 
   for (const account of accounts) {
     if (account.bookId !== bookId) continue;
 
-    const value = getYearlyValue(account, year);
+    const value = getPeriodValue(account, year, periodMonths);
+    const { category, uncategorized } = classifyAccount(account);
+
+    if (category && ESTIMATED_TAX_CATEGORY_IDS.includes(category.id)) {
+      const entries = estimatedTaxAccounts.get(category.id) ?? [];
+      entries.push({
+        id: account.id,
+        name: account.name,
+        periodPayments: value,
+        cumulativeToDate: balanceAt(account, year, periodEndMonth)
+      });
+      estimatedTaxAccounts.set(category.id, entries);
+    } else if (category?.id === SALES_TAX_CATEGORY_ID) {
+      salesTaxAccounts.push({
+        id: account.id,
+        name: account.name,
+        periodNetChange: value,
+        outstandingBalance: balanceAt(account, year, periodEndMonth)
+      });
+    }
+
     if (value === 0) continue;
 
     const summaryAccount: TaxSummaryAccount = {
@@ -123,7 +256,6 @@ export function summarizeTaxCategories(
       name: account.name,
       value
     };
-    const { category, uncategorized } = classifyAccount(account);
 
     if (uncategorized || !category) {
       uncategorizedAccounts.push(summaryAccount);
@@ -188,9 +320,57 @@ export function summarizeTaxCategories(
       ]
     : [];
 
+  const estimatedTaxes: Array<EstimatedTaxSubtotal> = TAX_CATEGORIES.filter(
+    (category) => ESTIMATED_TAX_CATEGORY_IDS.includes(category.id)
+  ).flatMap((category) => {
+    const categoryAccounts = estimatedTaxAccounts.get(category.id);
+    if (!categoryAccounts) return [];
+
+    const sortedAccounts = [...categoryAccounts].sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+
+    return [
+      {
+        categoryId: category.id,
+        label: category.label,
+        periodPayments: sortedAccounts.reduce(
+          (total, entry) => total + entry.periodPayments,
+          0
+        ),
+        cumulativeToDate: sortedAccounts.reduce(
+          (total, entry) => total + entry.cumulativeToDate,
+          0
+        ),
+        accounts: sortedAccounts
+      }
+    ];
+  });
+
+  let salesTax: SalesTaxSubtotal | null = null;
+  if (salesTaxAccounts.length) {
+    const sortedSalesTaxAccounts = [...salesTaxAccounts].sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+    salesTax = {
+      categoryId: SALES_TAX_CATEGORY_ID,
+      label: t('money', 'Sales tax payable'),
+      periodNetChange: sortedSalesTaxAccounts.reduce(
+        (total, entry) => total + entry.periodNetChange,
+        0
+      ),
+      outstandingBalance: sortedSalesTaxAccounts.reduce(
+        (total, entry) => total + entry.outstandingBalance,
+        0
+      ),
+      accounts: sortedSalesTaxAccounts
+    };
+  }
+
   return {
     bookId,
     year,
+    months: periodMonths,
     incomeLines,
     expenseLines,
     excluded,
@@ -198,7 +378,9 @@ export function summarizeTaxCategories(
     uncategorized,
     incomeTotal,
     expenseTotal,
-    netProfit: 0 - incomeTotal - expenseTotal
+    netProfit: 0 - incomeTotal - expenseTotal,
+    estimatedTaxes,
+    salesTax
   };
 }
 
