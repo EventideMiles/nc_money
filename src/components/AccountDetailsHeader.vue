@@ -22,6 +22,26 @@
             @value-changed="handleAccountDescriptionModified"
           />
         </div>
+        <label class="mt-1 flex items-center gap-2 text-sm">
+          {{ t('money', 'Tax category') }}
+          <select
+            :class="[
+              'border border-solid border-border bg-main-background text-main-text',
+              'hover:border-primary-element focus:border-primary-element'
+            ]"
+            :value="taxCategory"
+            @change="handleTaxCategoryChanged"
+          >
+            <option value="">{{ t('money', 'None') }}</option>
+            <option
+              v-for="category in TAX_CATEGORIES"
+              :key="category.id"
+              :value="category.id"
+            >
+              {{ category.label }}
+            </option>
+          </select>
+        </label>
       </div>
       <div class="flex shrink-0 grow-0 items-center text-right text-xl">
         <AccountCurrencyText
@@ -88,6 +108,7 @@
 
   import { GraphDataUtils } from '../utils/graphDataUtils';
   import { AccountTypeUtils } from '../utils/accountTypeUtils';
+  import { TAX_CATEGORIES } from '../utils/taxCategories';
 
   import { type Account, useAccountStore } from '../stores/accountStore';
   import { useAccountService } from '../services/accountService';
@@ -132,6 +153,10 @@
   }>();
 
   const showImportTransactionsDialog = ref(false);
+
+  const taxCategory = computed((): string => {
+    return props.account.extraData?.taxCategory ?? '';
+  });
 
   const balance = computed(() => {
     const year =
@@ -208,6 +233,19 @@
       ...props.account,
       description: newDescription
     });
+  }
+
+  async function handleTaxCategoryChanged(event: Event): Promise<void> {
+    const target = event.target as HTMLSelectElement;
+    const extraData = { ...(props.account.extraData ?? {}) };
+
+    if (target.value) {
+      extraData.taxCategory = target.value;
+    } else {
+      delete extraData.taxCategory;
+    }
+
+    await handleAccountModified({ ...props.account, extraData });
   }
 
   async function handleAccountModified(updatedAccount: Account): Promise<void> {

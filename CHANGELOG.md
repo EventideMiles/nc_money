@@ -4,6 +4,9 @@
 
 - README: installation section documenting requirements (Nextcloud 30+, MySQL/MariaDB or PostgreSQL only — no SQLite), installing from a release tarball or building from source, and sideloading on Docker / Nextcloud AIO into `custom_apps/money` with `occ app:enable` (never `occ app:install`)
 - Ledger CSV export: download a book's splits for a date range as a CSV (`GET /books/{id}/ledger.csv?from&to`) from the book view, with one row per split, counterpart accounts, RFC4180 escaping, and amounts formatted exactly to 2 decimal places from the stored DECIMAL values
+- Tax categories on accounts: assign a Schedule C (Form 1040) line or excluded/balance-sheet category to an account from the account details header, stored in the existing `extraData` JSON field (no migration)
+- Schedule C summary view: per-year book report grouping income and expense accounts by tax category (with a two-digit line-prefix name fallback), cross-footing net profit and always showing an "Excluded from Schedule C" block for owner draws/member capital, estimated tax payments and sales tax payable
+- Schedule C summary CSV download: export the per-account yearly summary totals as a CSV with 2-decimal values and RFC4180 escaping
 
 ### Changed
 

@@ -42,5 +42,6 @@
 
     account.name = updatedAccount.name;
     account.description = updatedAccount.description;
+    account.extraData = updatedAccount.extraData;
   }
 </script>

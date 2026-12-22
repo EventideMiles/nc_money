@@ -5,6 +5,7 @@ import BookView from './views/BookView.vue';
 import AccountTypeView from './views/AccountTypeView.vue';
 import DashboardView from './views/DashboardView.vue';
 import UnbalancedTransactionsView from './views/UnbalancedTransactionsView.vue';
+import TaxSummaryView from './views/TaxSummaryView.vue';
 import Sidebar from './components/sidebar/SidebarComponent.vue';
 import TransactionSidebar from './components/sidebar/TransactionSidebar.vue';
 import NewTransactionSidebar from './components/sidebar/NewTransactionSidebar.vue';
@@ -132,6 +133,18 @@ export default createRouter({
           }
         }
       ]
+    },
+    {
+      path: '/book/:bookId/tax-summary',
+      name: 'tax-summary',
+      components: {
+        default: TaxSummaryView
+      },
+      props: {
+        default: (route): { bookId: number } => ({
+          bookId: Number(route.params.bookId)
+        })
+      }
     },
     {
       path: '/book/:bookId/accountType/:accountTypeType',
