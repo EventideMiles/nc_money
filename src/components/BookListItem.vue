@@ -63,15 +63,17 @@
       required: true
     },
     href: {
-      type: String
+      type: String,
+      default: undefined
     },
     to: {
-      type: Object as PropType<RouteLocationRaw>
+      type: Object as PropType<RouteLocationRaw>,
+      default: undefined
     }
   });
 
   function navigateToRoute(): void {
     if (!props.to) return;
-    router.push(props.to);
+    void router.push(props.to);
   }
 </script>

@@ -48,6 +48,7 @@
               <TransactionListItem
                 :book-id="bookId"
                 :transaction="item.transaction"
+                @transaction-updated="handleTransactionUpdated"
               />
             </DynamicScrollerItem>
           </template>
@@ -136,6 +137,16 @@
     await transactionService.fetchAndInsertTransactions(offset);
 
     isLoadingTransactions.value = false;
+  }
+
+  function handleTransactionUpdated(updatedTransaction: Transaction): void {
+    const transaction = transactions.value.find(
+      (t) => t.id === updatedTransaction.id
+    );
+    if (!transaction) return;
+
+    transaction.date = updatedTransaction.date;
+    transaction.description = updatedTransaction.description;
   }
 
   async function onDynamicScrollerUpdate(

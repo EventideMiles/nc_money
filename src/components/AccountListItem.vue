@@ -102,7 +102,6 @@
     nextTick,
     onMounted,
     ref,
-    watch,
     type PropType,
     type Ref
   } from 'vue';
@@ -147,6 +146,11 @@
 
   const animationEnabled = ref(true);
 
+  const emit = defineEmits<{
+    (event: 'click'): void;
+    (event: 'account-updated', account: Account): void;
+  }>();
+
   const props = defineProps({
     account: {
       type: Object as PropType<Account>,
@@ -177,10 +181,11 @@
   });
 
   async function handleUpdateAccountName(accountName: string): Promise<void> {
-    props.account.name = accountName;
+    const updatedAccount = { ...props.account, name: accountName };
+    emit('account-updated', updatedAccount);
 
     isLoading.value = true;
-    await accountService.updateAccount(props.account);
+    await accountService.updateAccount(updatedAccount);
     isLoading.value = false;
   }
 

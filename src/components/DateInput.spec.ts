@@ -26,7 +26,7 @@ describe('DateInput', () => {
       }
     });
 
-    const element = screen.getByRole('textbox');
+    const element = screen.getByRole<HTMLInputElement>('textbox');
 
     expect(element.value).to.equal('11/10/2024');
   });
@@ -45,7 +45,7 @@ describe('DateInput', () => {
       }
     });
 
-    const element = screen.getByRole('textbox');
+    const element = screen.getByRole<HTMLInputElement>('textbox');
 
     expect(element.value).to.equal('10.11.2024');
   });

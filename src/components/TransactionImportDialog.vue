@@ -30,7 +30,10 @@
           <div>
             <label> {{ t('money', 'Column Separator') }}: </label>
             <select
-              class="w-full border border-solid border-border bg-main-background text-main-text hover:border-primary-element focus:border-primary-element"
+              :class="[
+                'w-full border border-solid border-border bg-main-background text-main-text',
+                'hover:border-primary-element focus:border-primary-element'
+              ]"
               v-model="columnSeparator"
               @change="handleColumnSeparatorChanged"
             >
@@ -46,7 +49,10 @@
           <div>
             <label> {{ t('money', 'Decimal Separator') }}: </label>
             <select
-              class="w-full border border-solid border-border bg-main-background text-main-text hover:border-primary-element focus:border-primary-element"
+              :class="[
+                'w-full border border-solid border-border bg-main-background text-main-text',
+                'hover:border-primary-element focus:border-primary-element'
+              ]"
               v-model="decimalSeparator"
               @change="handleDecimalSeparatorChanged"
             >
@@ -62,7 +68,10 @@
           <div>
             <label> {{ t('money', 'Date Format') }}: </label>
             <input
-              class="w-full border border-solid border-border bg-main-background text-main-text hover:border-primary-element focus:border-primary-element"
+              :class="[
+                'w-full border border-solid border-border bg-main-background text-main-text',
+                'hover:border-primary-element focus:border-primary-element'
+              ]"
               v-model="dateFormat"
               @change="handleDateFormatChanged"
             />
@@ -83,10 +92,13 @@
             <div>{{ column.name }}</div>
             <div>
               <select
-                class="w-full border border-solid border-border bg-main-background text-main-text hover:border-primary-element focus:border-primary-element"
-                :class="{
-                  'border-red-500': !columnIsValid(column)
-                }"
+                :class="[
+                  'w-full border border-solid border-border bg-main-background text-main-text',
+                  'hover:border-primary-element focus:border-primary-element',
+                  {
+                    'border-red-500': !columnIsValid(column)
+                  }
+                ]"
                 v-model="column.selectedColumn"
                 @change="handleColumnSelectionChanged(column)"
                 :disabled="!availableColumns.length"
@@ -109,7 +121,7 @@
                 :key="index"
                 class="truncate"
               >
-                {{ column.printValue?.(dataItem) ?? dataItem }} &nbsp;
+                {{ formatParsedValue(column, dataItem) }} &nbsp;
               </div>
             </div>
           </div>
@@ -242,7 +254,7 @@
   });
   const fileContent = ref('');
   const availableColumns: Ref<Array<string>> = ref([]);
-  const parsedData: Ref<Array<Record<string, any>>> = ref([]);
+  const parsedData: Ref<Array<Record<string, string>>> = ref([]);
 
   const numberOfImportedTransactions = ref(0);
   const numberOfTransactionsToImport = ref(0);
@@ -443,16 +455,29 @@
     parseFile();
   }
 
+  function formatParsedValue(
+    column: { printValue?(value: unknown): string },
+    dataItem: string | number
+  ): string | number {
+    return column.printValue?.(dataItem) ?? dataItem;
+  }
+
   function parseFile(): void {
-    const records = parse(fileContent.value, {
+    const records = parse<Record<string, string>>(fileContent.value, {
       bom: true,
       columns: true,
       delimiter: columnSeparator.value,
       skipEmptyLines: true
     });
 
-    availableColumns.value = Object.keys(records[0]);
-    parsedData.value = records;
+    const firstRecord = records[0];
+    if (!firstRecord) {
+      availableColumns.value = [];
+      parsedData.value = [];
+    } else {
+      availableColumns.value = Object.keys(firstRecord);
+      parsedData.value = records;
+    }
 
     selectMatchingColumns();
     updateColumnParsedData();
@@ -478,16 +503,22 @@
   }
 
   function updateColumnParsedData(): void {
-    for (const column of Object.values(columns)) {
-      const selectedColumn = column.selectedColumn;
+    updateColumnParsedDataForColumn(columns.date);
+    updateColumnParsedDataForColumn(columns.description);
+    updateColumnParsedDataForColumn(columns.comment);
+    updateColumnParsedDataForColumn(columns.credit);
+    updateColumnParsedDataForColumn(columns.debit);
+  }
 
-      if (!selectedColumn) {
-        column.parsedData = [];
-      } else {
-        column.parsedData = parsedData.value.map((line) =>
-          column.parser(line[selectedColumn])
-        );
-      }
+  function updateColumnParsedDataForColumn<T>(column: Column<T>): void {
+    const selectedColumn = column.selectedColumn;
+
+    if (!selectedColumn) {
+      column.parsedData = [];
+    } else {
+      column.parsedData = parsedData.value.map((line) =>
+        column.parser(line[selectedColumn] ?? '')
+      );
     }
   }
 
@@ -541,6 +572,6 @@
     isValid: boolean;
     validator?: (parsedData: T) => boolean;
     parser: (line: string) => T;
-    printValue?: (value: T) => string;
+    printValue?(value: T): string;
   };
 </script>

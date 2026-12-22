@@ -92,7 +92,7 @@ class SplitStore {
     const transactionStore = useTransactionStore();
 
     const splitProxy = new Proxy(split, {
-      set(target, p, value): boolean {
+      set(target, p, value: unknown): boolean {
         const oldValue = target.value;
         const oldDestAccountId = target.destAccountId;
 
@@ -103,7 +103,7 @@ class SplitStore {
               ? dayjs(transaction.date).toDate()
               : undefined;
 
-            if (p === 'value') {
+            if (p === 'value' && typeof value === 'number') {
               if (NumberUtils.areEqual(value, oldValue)) return;
 
               const diff = value - oldValue;
@@ -112,7 +112,11 @@ class SplitStore {
                 value: diff,
                 date
               });
-            } else if (p === 'destAccountId' && value !== oldDestAccountId) {
+            } else if (
+              p === 'destAccountId' &&
+              typeof value === 'number' &&
+              value !== oldDestAccountId
+            ) {
               accountStore.addValue({
                 accountId: oldDestAccountId,
                 value: -oldValue,
@@ -126,7 +130,7 @@ class SplitStore {
             }
           });
 
-        target[p] = value;
+        Reflect.set(target, p, value);
 
         return true;
       }

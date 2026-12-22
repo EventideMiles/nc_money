@@ -1,3 +1,14 @@
+# License notice for this fork
+
+Copyright (C) 2026 Dalton Sterritt — fork modifications and additions.
+
+The upstream nc_money application is copyright its respective authors
+(principally Paul Tirk). This fork is distributed under the terms of
+the GNU Affero General Public License version 3 or later
+(AGPL-3.0-or-later); see the full license text below.
+
+---
+
 # GNU AFFERO GENERAL PUBLIC LICENSE
 
 Version 3, 19 November 2007

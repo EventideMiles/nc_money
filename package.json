@@ -8,6 +8,9 @@
   "version": "0.33.2",
   "description": "",
   "author": "Paul Tirk",
+  "contributors": [
+    "Dalton Sterritt"
+  ],
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "check": "vue-tsc --noEmit",
@@ -35,7 +38,7 @@
     "@release-it/bumper": "^7.0.6",
     "@release-it/keep-a-changelog": "^7.1.0",
     "@testing-library/vue": "^8.1.0",
-    "@types/node": "^26.1.1",
+    "@types/node": "^20.19.43",
     "@typescript-eslint/eslint-plugin": "^5.50.0",
     "@typescript-eslint/parser": "^5.50.0",
     "@vitejs/plugin-vue": "^6.0.8",
@@ -63,7 +66,7 @@
     "release-it": "^20.2.1",
     "sass": "^1.56.1",
     "tailwindcss": "^3.1.7",
-    "typescript": "^4.7.4",
+    "typescript": "^5.9.3",
     "vite": "^8.1.5",
     "vitest": "^4.1.12",
     "vue": "^3.5.18",
@@ -72,7 +75,7 @@
     "vue-eslint-parser": "^9.1.0",
     "vue-router": "^4.3.0",
     "vue-select": "^4.0.0-beta.6",
-    "vue-tsc": "^0.39.4",
+    "vue-tsc": "^3.4.1",
     "vue-virtual-scroller": "^2.0.0-beta.8"
   },
   "overrides": {

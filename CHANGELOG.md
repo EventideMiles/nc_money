@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+### Added
+
+- README: installation section documenting requirements (Nextcloud 30+, MySQL/MariaDB or PostgreSQL only — no SQLite), installing from a release tarball or building from source, and sideloading on Docker / Nextcloud AIO into `custom_apps/money` with `occ app:enable` (never `occ app:install`)
+
+### Changed
+
+- Frontend typecheck: upgrade from TypeScript 4.9/vue-tsc 0.39 to TypeScript 5.9.3/vue-tsc 3.4.1, switch the project tsconfig to `moduleResolution: "bundler"` (so exports maps of `@nextcloud/vue`, `@nextcloud/dialogs` and `@nextcloud/router` resolve to real types), resolve the pre-existing type errors (86 at baseline), add `vite/client`, `OCA.Dashboard` and untyped `vue-select` / `vue-virtual-scroller` ambient typings, and re-enable the `check` CI job
+- Frontend lint: fix the pre-existing ESLint debt (169 problems at baseline; now 0 problems) without rule config disables, add a `*.vue` typing shim for type-aware linting and an ESLint-only `tsconfig.eslint.json` covering the config scripts, type the store proxy handlers, replace prop mutation with emit-based updates, and re-enable the `eslint` CI job
+
+### Fixed
+
+- Transaction import dialog no longer crashes on empty or ragged CSV files
+
 ## [0.33.2] - 2026-11-14
 
 ### Fixed

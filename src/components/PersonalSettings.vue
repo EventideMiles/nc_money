@@ -63,18 +63,7 @@
 
         <select v-model="settingStore.numberFormat_groupSeparator.value">
           <option
-            v-for="(option, index) in [
-              {
-                label: t('money', 'Space'),
-                value: ' '
-              },
-              {
-                value: '.'
-              },
-              {
-                value: ','
-              }
-            ]"
+            v-for="(option, index) in groupSeparatorOptions"
             :key="index"
             :value="option.value"
           >
@@ -97,6 +86,19 @@
   import { useSettingService } from '../services/settingService';
 
   const settingStore = useSettingStore();
+
+  const groupSeparatorOptions: Array<{ label?: string; value: string }> = [
+    {
+      label: t('money', 'Space'),
+      value: ' '
+    },
+    {
+      value: '.'
+    },
+    {
+      value: ','
+    }
+  ];
 
   onBeforeMount(() => {
     void useSettingService().loadSettings();

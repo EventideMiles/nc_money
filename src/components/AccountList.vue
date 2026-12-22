@@ -1,5 +1,5 @@
 <template>
-  <NcAppContentList class="pb-2 h-full">
+  <NcAppContentList class="h-full pb-2">
     <NcAppNavigationItem
       class="mb-6 mt-2 px-2"
       :name="`${accountTypeName} - ${t('money', 'Overview')}`"
@@ -62,6 +62,7 @@
       :key="account.id"
       :account="account"
       @click="emit('account-item-clicked', account)"
+      @account-updated="handleAccountUpdated"
     />
   </NcAppContentList>
 </template>
@@ -112,6 +113,13 @@
   }>();
 
   const filterString = ref('');
+
+  function handleAccountUpdated(updatedAccount: Account): void {
+    const account = accountStore.getById(updatedAccount.id);
+    if (!account) return;
+
+    account.name = updatedAccount.name;
+  }
 
   watch(
     () => props.accountType,

@@ -138,10 +138,10 @@ class TransactionStore {
     const accountStore = this.accountStore;
 
     const transactionProxy = new Proxy(transaction, {
-      set(target, p, value): boolean {
+      set(target, p, value: unknown): boolean {
         const oldDate = target.date;
 
-        if (p === 'date') {
+        if (p === 'date' && typeof value === 'string') {
           void splitStore.getByTransactionId(target.id).then((splits) => {
             for (const split of splits) {
               accountStore.addValue({
@@ -158,7 +158,7 @@ class TransactionStore {
           });
         }
 
-        target[p] = value;
+        Reflect.set(target, p, value);
 
         return true;
       }

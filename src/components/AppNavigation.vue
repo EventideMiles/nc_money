@@ -19,6 +19,7 @@
         v-for="book in bookStore.books.value"
         :key="book.id"
         :book="book"
+        @book-updated="handleBookUpdated"
       />
     </template>
 
@@ -53,7 +54,7 @@
   import AppSettings from './AppSettings.vue';
   import BookNavigationItem from './BookNavigationItem.vue';
 
-  import { useBookStore } from '../stores/bookStore';
+  import { useBookStore, type Book } from '../stores/bookStore';
   import { useBookService } from '../services/bookService';
 
   const bookStore = useBookStore();
@@ -64,5 +65,12 @@
       name: '',
       description: ''
     });
+  }
+
+  function handleBookUpdated(updatedBook: Book): void {
+    const book = bookStore.books.value.find((b) => b.id === updatedBook.id);
+    if (!book) return;
+
+    book.name = updatedBook.name;
   }
 </script>

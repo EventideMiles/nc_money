@@ -69,6 +69,8 @@
   }
 
   async function navigateToAccountType(): Promise<void> {
+    if (!selectedAccount.value) return;
+
     await router.push({
       name: 'account-type',
       params: {
