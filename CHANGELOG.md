@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Added
+
+- README: installation section documenting requirements (Nextcloud 30+, MySQL/MariaDB or PostgreSQL only — no SQLite), installing from a release tarball or building from source, and sideloading on Docker / Nextcloud AIO into `custom_apps/money` with `occ app:enable` (never `occ app:install`)
+
 ## [0.33.2] - 2026-11-14
 
 ### Fixed

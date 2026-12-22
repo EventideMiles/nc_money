@@ -6,6 +6,53 @@ Basic functionality is working but it is still in a very early stage of developm
 
 I will happily accept (working) pull requests for bug fixes, improvements and new (useful) features.
 
+## Installation
+
+### Requirements
+
+- Nextcloud 30 or newer. `appinfo/info.xml` declares `min-version="30"` and a deliberately generous `max-version="99"` so this personal fork is not version-gated on future Nextcloud majors; it is sideloaded, not published to the app store.
+- MySQL/MariaDB or PostgreSQL. SQLite is not supported (`appinfo/info.xml` declares the `mysql` and `pgsql` databases only).
+- Whatever PHP version your Nextcloud release supports — the app declares no PHP floor of its own (`composer.json` has no runtime `require` section).
+
+### From a release tarball
+
+Release tarballs package the app under a top-level `money/` directory. Extract the tarball into your Nextcloud `custom_apps/` directory so the files land in `custom_apps/money/`, then enable the app:
+
+```bash
+tar -xzf money.tar.gz -C /path/to/nextcloud/custom_apps
+php occ app:enable money
+```
+
+### Build from source
+
+To build the tarball yourself:
+
+```bash
+npm ci
+npm run build    # bundles JS into js/ and moves emitted CSS into css/
+npm run copy     # stages app files into build/dist/
+npm run package  # creates money.tar.gz with a top-level money/ directory
+```
+
+The app has no Composer runtime dependencies (`composer.json` only lists dev tools), so no `composer install` is needed for a production install.
+
+### Sideloading on Docker / Nextcloud AIO
+
+On Nextcloud AIO the container is `nextcloud-aio-nextcloud` and the custom apps directory is `/var/www/html/custom_apps` (AIO keeps `custom_apps` across container updates). Copy the tarball in, extract it, fix ownership and enable the app:
+
+```bash
+docker cp money.tar.gz nextcloud-aio-nextcloud:/tmp/
+docker exec -it nextcloud-aio-nextcloud tar -xzf /tmp/money.tar.gz -C /var/www/html/custom_apps
+docker exec nextcloud-aio-nextcloud chown -R www-data:root /var/www/html/custom_apps/money
+docker exec --user www-data nextcloud-aio-nextcloud php occ app:enable money
+```
+
+For a non-AIO Docker setup, substitute your container name and the path to your `custom_apps` directory.
+
+Do **not** use `occ app:install money` for this fork: `app:install` pulls the app from the Nextcloud App Store, and this fork reuses the store app's id (`money`) without being published there, so it would fetch the upstream app instead of these files. For the same reason, avoid `occ app:update --all` and AIO's automatic app updates for `money`, which can overwrite the sideloaded fork with the app-store build.
+
+To update, replace the contents of `custom_apps/money` with a newer tarball; see [Keeping this fork updated](#keeping-this-fork-updated) for the CI that watches Nextcloud compatibility.
+
 ## Keeping this fork updated
 
 This fork runs on a Nextcloud AIO instance, so staying ahead of platform changes matters more than usual. The CI here watches for it:
