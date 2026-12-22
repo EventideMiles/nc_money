@@ -3,6 +3,7 @@
 ### Added
 
 - README: installation section documenting requirements (Nextcloud 30+, MySQL/MariaDB or PostgreSQL only — no SQLite), installing from a release tarball or building from source, and sideloading on Docker / Nextcloud AIO into `custom_apps/money` with `occ app:enable` (never `occ app:install`)
+- Ledger CSV export: download a book's splits for a date range as a CSV (`GET /books/{id}/ledger.csv?from&to`) from the book view, with one row per split, counterpart accounts, RFC4180 escaping, and amounts formatted exactly to 2 decimal places from the stored DECIMAL values
 
 ### Changed
 

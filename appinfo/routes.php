@@ -26,6 +26,8 @@ return [
     ['name' => 'book#add_book', 'url' => '/books', 'verb' => 'POST'],
     ['name' => 'book#delete_book', 'url' => '/books/{id}', 'verb' => 'DELETE'],
 
+    ['name' => 'report#get_ledger_csv', 'url' => '/books/{id}/ledger.csv', 'verb' => 'GET'],
+
     ['name' => 'account#get_accounts', 'url' => '/accounts', 'verb' => 'GET'],
     ['name' => 'account#get_account', 'url' => '/accounts/{id}', 'verb' => 'GET'],
     ['name' => 'account#update_account', 'url' => '/accounts/{id}', 'verb' => 'PUT'],
