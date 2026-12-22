@@ -8,6 +8,7 @@ use OCP\IDBConnection;
 use OCA\Money\Controller\MoneyController;
 use OCA\Money\Service\TransactionService;
 use OCA\Money\Service\SplitService;
+use OCA\Money\Service\NotFoundException;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 
 class TransactionController extends MoneyController {
@@ -67,6 +68,16 @@ class TransactionController extends MoneyController {
   */
   #[NoAdminRequired]
   public function getTransaction($transactionId) {
+    return $this->handleNotFound(function() use ($transactionId) {
+      return $this->fetchTransactionWithSplits($transactionId);
+    });
+  }
+
+  /**
+   * @param int $transactionId
+   * @throws NotFoundException when the transaction does not exist for the user
+   */
+  private function fetchTransactionWithSplits($transactionId) {
     $transaction = $this->transactionService->find($transactionId, $this->userId);
 
     $result = $transaction->jsonSerialize();
@@ -82,7 +93,7 @@ class TransactionController extends MoneyController {
   public function updateTransaction($id, $description, $date) {
     return $this->handleNotFound(function() use ($id, $description, $date) {
       $transaction = $this->transactionService->update($id, $description, $date, $this->userId);
-      return $this->getTransaction($transaction->id);
+      return $this->fetchTransactionWithSplits($transaction->id);
     });
   }
 

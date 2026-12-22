@@ -12,6 +12,18 @@ parameters:
 			count: 1
 			path: lib/Controller/SettingsController.php
 
+		# Version17Date20261222000000 (money DECIMAL migration) falls back to
+		# Doctrine DBAL's changeColumn()/Type on Nextcloud <= 34, where the
+		# schema wrapper returns Doctrine schema objects instead of the
+		# OCP\DB\Schema\IColumn API. Doctrine DBAL is not declared by the
+		# NC 35 OCP stubs this config pins, so that branch's class reference
+		# is unknown to phpstan; it is only executed on NC <= 34.
+		-
+			message: '#^Call to static method getType\(\) on an unknown class Doctrine\\DBAL\\Types\\Type\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Migration/Version17Date20261222000000.php
+
 		-
 			message: '''
 				#^Call to deprecated method setUserValue\(\) of interface OCP\\IConfig\:

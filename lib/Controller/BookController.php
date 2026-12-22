@@ -31,7 +31,9 @@ class BookController extends MoneyController {
    */
   #[NoAdminRequired]
   public function getBook($id) {
-    return $this->bookService->find($id, $this->userId);
+    return $this->handleNotFound(function() use ($id) {
+      return $this->bookService->find($id, $this->userId);
+    });
   }
 
   #[NoAdminRequired]

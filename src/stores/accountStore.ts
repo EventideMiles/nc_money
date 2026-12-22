@@ -472,6 +472,7 @@ export type ExtraData = {
     dateFormat?: string | null;
     columnMapping?: Record<string, string>;
   };
+  taxCategory?: string;
 };
 
 export type { AccountStore };

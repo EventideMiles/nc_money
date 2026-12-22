@@ -1,6 +1,31 @@
 <template>
   <NcAppContent>
     <div class="m-8">
+      <div class="mb-6 flex flex-wrap items-end gap-3">
+        <label class="flex flex-col">
+          {{ t('money', 'From') }}
+          <input
+            v-model="fromDate"
+            type="date"
+            class="border border-solid border-border bg-main-background text-main-text"
+          />
+        </label>
+        <label class="flex flex-col">
+          {{ t('money', 'To') }}
+          <input
+            v-model="toDate"
+            type="date"
+            class="border border-solid border-border bg-main-background text-main-text"
+          />
+        </label>
+        <NcButton
+          :disabled="isDownloading"
+          @click="handleDownloadLedger"
+        >
+          {{ t('money', 'Download ledger CSV') }}
+        </NcButton>
+      </div>
+
       <Chart :title="t('money', 'Equity')">
         <LineChart :data="equityLineChartData" />
       </Chart>
@@ -15,14 +40,16 @@
 <script setup lang="ts">
   import colors from 'tailwindcss/colors';
 
-  import { computed } from 'vue';
+  import { computed, ref } from 'vue';
 
+  import { showError } from '@nextcloud/dialogs';
   import { translate as t } from '@nextcloud/l10n';
 
   import { useAccountStore } from '../stores/accountStore';
   import { AccountTypeType } from '../stores/accountTypeStore';
+  import { useReportApiService } from '../services/reportApiService';
 
-  import { NcAppContent } from '@nextcloud/vue';
+  import { NcAppContent, NcButton } from '@nextcloud/vue';
 
   import LineChart, {
     type Data as LineChartData
@@ -33,6 +60,7 @@
   import { GraphDataUtils } from '../utils/graphDataUtils';
 
   const accountStore = useAccountStore();
+  const reportApiService = useReportApiService();
 
   const props = defineProps({
     bookId: {
@@ -40,6 +68,36 @@
       required: true
     }
   });
+
+  const currentYear = new Date().getFullYear();
+  const fromDate = ref(`${currentYear}-01-01`);
+  const toDate = ref(`${currentYear}-12-31`);
+  const isDownloading = ref(false);
+
+  async function handleDownloadLedger(): Promise<void> {
+    isDownloading.value = true;
+    try {
+      const effectiveFromDate = fromDate.value || `${currentYear}-01-01`;
+      const effectiveToDate = toDate.value || `${currentYear}-12-31`;
+      const blob = await reportApiService.getLedgerCsv(
+        props.bookId,
+        effectiveFromDate,
+        effectiveToDate
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `money-ledger-book-${props.bookId}-${effectiveFromDate}-${effectiveToDate}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      showError(t('money', 'Failed to download ledger export'));
+    } finally {
+      isDownloading.value = false;
+    }
+  }
 
   const equityLineChartData = computed((): LineChartData => {
     const data = GraphDataUtils.createBarGraphData({

@@ -76,6 +76,16 @@
         </template>
       </NcAppNavigationItem>
 
+      <NcAppNavigationItem
+        :name="t('money', 'Tax summary')"
+        :to="{
+          name: 'tax-summary',
+          params: {
+            bookId: book.id
+          }
+        }"
+      />
+
       <NcAppNavigationItem :name="t('money', 'Equity')">
         <template #counter>
           <CurrencyText

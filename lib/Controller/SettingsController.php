@@ -86,6 +86,8 @@ class SettingsController extends Controller {
       'numberFormat_groupSeparator' => $numberFormat_groupSeparator
     ];
 
+    $validated = [];
+
     foreach($settings as $setting => $value) {
       if(is_bool($value)) {
         $value = $value ? '1' : '0';
@@ -98,6 +100,10 @@ class SettingsController extends Controller {
         );
       }
 
+      $validated[$setting] = $value;
+    }
+
+    foreach($validated as $setting => $value) {
       $this->settings->setUserValue(
         $this->userId,
         $this->appName,

@@ -3,16 +3,31 @@
 ### Added
 
 - README: installation section documenting requirements (Nextcloud 30+, MySQL/MariaDB or PostgreSQL only — no SQLite), installing from a release tarball or building from source, and sideloading on Docker / Nextcloud AIO into `custom_apps/money` with `occ app:enable` (never `occ app:install`)
+- Ledger CSV export: download a book's splits for a date range as a CSV (`GET /books/{id}/ledger.csv?from&to`) from the book view, with one row per split, counterpart accounts, RFC4180 escaping, and amounts formatted exactly to 2 decimal places from the stored DECIMAL values
+- Tax categories on accounts: assign a Schedule C (Form 1040) line or excluded/balance-sheet category to an account from the account details header, stored in the existing `extraData` JSON field (no migration)
+- Schedule C summary view: per-year book report grouping income and expense accounts by tax category (with a two-digit line-prefix name fallback), cross-footing net profit and always showing an "Excluded from Schedule C" block for owner draws/member capital, estimated tax payments and sales tax payable
+- Schedule C summary CSV download: export the per-account yearly summary totals as a CSV with 2-decimal values and RFC4180 escaping
+- Signed Amount column in CSV import: the transaction import dialog now accepts a single signed `Amount` column (positive = money in, negative = money out) as an alternative to separate Credit/Debit columns; saved per-account column mappings round-trip the new column choice
+- Schedule C summary quarterly periods: select a calendar quarter (`Q1`–`Q4`) or the full year in the tax summary view, computed purely from the existing monthly account stats (no backend change); quarter totals cross-foot to the full-year total
+- Estimated tax and sales-tax subtotals in the tax summary: estimated-tax accounts show recorded payments in the period plus the cumulative recorded balance at period end (labeled as recorded payments, not a computation of tax owed), and sales tax payable shows the net change in period and outstanding balance at period end (`collected − remitted to date`); gross collected vs remitted splits are not shown because monthly stats only store net flows
 
 ### Changed
 
+- Money storage: `money_splits.value` and `money_splits.convert_rate` are now stored as exact `DECIMAL(19,4)` / `DECIMAL(19,6)` columns instead of floating point, so server-side SQL sums are exact decimal. The API and frontend JSON shapes are unchanged (still numbers at the boundary; supported `|value| < 10^15`, exact well beyond realistic amounts). Existing values with more than 4 decimal places (e.g. `10/3` expressions or 5+ dp CSV imports) are rounded to 4 decimal places on migration (half away from zero); a transaction that was balanced only via those sub-cent fractions can become genuinely unbalanced by up to 0.0003 and then appear in the Unbalanced view. `convert_rate` is now stored exactly too, but account balances still ignore it (semantics deliberately unchanged). Rollback: the change is cross-version compatible both ways (old code over the DECIMAL schema and new code over the old FLOAT schema both work); pre-upgrade DB backup + code revert remains the real rollback path.
 - Frontend typecheck: upgrade from TypeScript 4.9/vue-tsc 0.39 to TypeScript 5.9.3/vue-tsc 3.4.1, switch the project tsconfig to `moduleResolution: "bundler"` (so exports maps of `@nextcloud/vue`, `@nextcloud/dialogs` and `@nextcloud/router` resolve to real types), resolve the pre-existing type errors (86 at baseline), add `vite/client`, `OCA.Dashboard` and untyped `vue-select` / `vue-virtual-scroller` ambient typings, and re-enable the `check` CI job
 - Frontend lint: fix the pre-existing ESLint debt (169 problems at baseline; now 0 problems) without rule config disables, add a `*.vue` typing shim for type-aware linting and an ESLint-only `tsconfig.eslint.json` covering the config scripts, type the store proxy handlers, replace prop mutation with emit-based updates, and re-enable the `eslint` CI job
 
 ### Fixed
 
+- Money display: values with a half-cent fraction (e.g. `1.005`, `2.675`) now round half away from zero (`1.01`, `2.68`) instead of mis-rounding to `1.00` / `2.67` because of binary floating-point representation
 - Transaction import dialog no longer crashes on empty or ragged CSV files
 - Phantom unbalanced transactions caused by floating-point residue: detect unbalanced transactions with an absolute epsilon (`1e-6`) instead of exact zero, align the client balance check to the converted split values, and suppress a `-` sign on values that round to zero
+- `GET /book/{id}` and `GET /transaction/{id}` on a missing or foreign id return `404` instead of `500`
+- Background cleanup job no longer deletes a newly created transaction in the gap before its first split is saved (split-less transactions younger than one hour are kept)
+- Settings update validates all values before saving any, so a too-long value no longer leaves earlier settings partially saved
+- `build/upload.js` operator-precedence fix (`(res.statusCode ?? 0) >= 400`) so a successful app store upload no longer throws
+- CSV exports: neutralize spreadsheet formula injection in ledger and tax summary CSV text fields (fields starting with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'`; the numeric `value` column is exempt so negative amounts are unchanged)
+- Tax summary view: uncategorized accounts are split into income and expense subtotals (income rows displayed inverted like the Income section) instead of one mixed-sign total
 
 ## [0.33.2] - 2026-11-14
 

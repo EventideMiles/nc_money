@@ -5,16 +5,17 @@ namespace OCA\Money\Db;
 use JsonSerializable;
 
 use OCP\AppFramework\Db\Entity;
+use OCP\DB\Types;
 
 /**
  * @method int getTransactionId()
  * @method void setTransactionId(int $transactionId)
  * @method int getDestAccountId()
  * @method void setDestAccountId(int $destAccountId)
- * @method float getValue()
- * @method void setValue(float $value)
- * @method float getConvertRate()
- * @method void setConvertRate(float $convertRate)
+ * @method string getValue()
+ * @method void setValue(string $value)
+ * @method string getConvertRate()
+ * @method void setConvertRate(string $convertRate)
  * @method string getDescription()
  * @method void setDescription(string $description)
  * @method string getUserId()
@@ -32,8 +33,8 @@ class Split extends Entity implements JsonSerializable {
   public function __construct() {
     $this->addType('transactionId', 'integer');
     $this->addType('destAccountId', 'integer');
-    $this->addType('value', 'float');
-    $this->addType('convertRate', 'float');
+    $this->addType('value', Types::DECIMAL);
+    $this->addType('convertRate', Types::DECIMAL);
   }
 
   public function jsonSerialize(): array {
@@ -41,8 +42,10 @@ class Split extends Entity implements JsonSerializable {
       'id' => $this->id,
       'transactionId' => $this->transactionId,
       'destAccountId' => $this->destAccountId,
-      'value' => $this->value,
-      'convertRate' => $this->convertRate,
+      // JSON number transport boundary (amounts are exact DECIMAL strings
+      // inside PHP/DB; the API shape stays numeric for frontend consumers).
+      'value' => (float) $this->value,
+      'convertRate' => (float) $this->convertRate,
       'description' => $this->description
     ];
   }
