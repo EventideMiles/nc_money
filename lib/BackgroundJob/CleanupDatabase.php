@@ -53,10 +53,11 @@ class CleanupDatabase extends TimedJob {
     $deletedEntries = $this->connection->executeStatement($sql);
     $this->logger->debug("$deletedEntries orphaned split(s) deleted", ['app' => 'Money']);
 
-    // Remove orphaned transactions (without any splits)
+    // Remove orphaned transactions (without any splits and older than one job interval)
 
-    $sql = 'DELETE FROM *PREFIX*money_transactions WHERE id IN (SELECT * FROM (SELECT a.id FROM *PREFIX*money_transactions a WHERE NOT EXISTS (SELECT null FROM *PREFIX*money_splits b WHERE b.transaction_id = a.id)) AS p)';
-    $deletedEntries = $this->connection->executeStatement($sql);
+    $orphanCutoff = time() - 3600;
+    $sql = 'DELETE FROM *PREFIX*money_transactions WHERE id IN (SELECT * FROM (SELECT a.id FROM *PREFIX*money_transactions a WHERE a.timestamp_added < :cutoff AND NOT EXISTS (SELECT null FROM *PREFIX*money_splits b WHERE b.transaction_id = a.id)) AS p)';
+    $deletedEntries = $this->connection->executeStatement($sql, ['cutoff' => $orphanCutoff]);
     $this->logger->debug("$deletedEntries orphaned transaction(s) deleted", ['app' => 'Money']);
   }
 

@@ -13,6 +13,10 @@
 
 - Transaction import dialog no longer crashes on empty or ragged CSV files
 - Phantom unbalanced transactions caused by floating-point residue: detect unbalanced transactions with an absolute epsilon (`1e-6`) instead of exact zero, align the client balance check to the converted split values, and suppress a `-` sign on values that round to zero
+- `GET /book/{id}` and `GET /transaction/{id}` on a missing or foreign id return `404` instead of `500`
+- Background cleanup job no longer deletes a newly created transaction in the gap before its first split is saved (split-less transactions younger than one hour are kept)
+- Settings update validates all values before saving any, so a too-long value no longer leaves earlier settings partially saved
+- `build/upload.js` operator-precedence fix (`(res.statusCode ?? 0) >= 400`) so a successful app store upload no longer throws
 
 ## [0.33.2] - 2026-11-14
 

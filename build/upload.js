@@ -32,7 +32,7 @@ const req = https.request(
     let data = '';
     res.on('data', (chunk) => (data += chunk));
     res.on('close', () => {
-      if (res.statusCode ?? 0 >= 400) {
+      if ((res.statusCode ?? 0) >= 400) {
         throw new Error(data);
       }
 
