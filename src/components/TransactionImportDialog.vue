@@ -458,8 +458,14 @@
       skipEmptyLines: true
     });
 
-    availableColumns.value = Object.keys(records[0]!);
-    parsedData.value = records;
+    const firstRecord = records[0];
+    if (!firstRecord) {
+      availableColumns.value = [];
+      parsedData.value = [];
+    } else {
+      availableColumns.value = Object.keys(firstRecord);
+      parsedData.value = records;
+    }
 
     selectMatchingColumns();
     updateColumnParsedData();
@@ -499,7 +505,7 @@
       column.parsedData = [];
     } else {
       column.parsedData = parsedData.value.map((line) =>
-        column.parser(line[selectedColumn]!)
+        column.parser(line[selectedColumn] ?? '')
       );
     }
   }
