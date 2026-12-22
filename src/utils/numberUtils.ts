@@ -19,7 +19,17 @@ export class NumberUtils {
       options
     );
     const negativeValue = value < 0;
-    const numberString = Math.abs(value).toFixed(decimals);
+    const absoluteValue = Math.abs(value);
+    // Stored amounts are exact 4-decimal DECIMAL values transported as JSON
+    // numbers. Pre-round the double to at least 4dp to recover the stored
+    // decimal string, then round half-away-from-zero as a string so half-cent
+    // values (e.g. 1.005) display as 1.01 instead of 1.00.
+    const numberString = Number.isFinite(absoluteValue)
+      ? roundDecimalStringHalfAwayFromZero(
+          absoluteValue.toFixed(Math.max(4, decimals)),
+          decimals
+        )
+      : absoluteValue.toFixed(decimals);
     const isZero = Number(numberString) === 0;
 
     const decimalSplitParts = numberString.split('.');
@@ -71,6 +81,46 @@ export class NumberUtils {
       Math.round(number * Math.pow(10, precision)) / Math.pow(10, precision)
     );
   }
+}
+
+function incrementDecimalDigits(digits: string): string {
+  let result = '';
+  let carry = true;
+
+  for (let i = digits.length - 1; i >= 0; i--) {
+    const digit = digits.charAt(i);
+    if (!carry) {
+      result = digit + result;
+    } else if (digit === '9') {
+      result = `0${result}`;
+    } else {
+      result = `${Number(digit) + 1}${result}`;
+      carry = false;
+    }
+  }
+
+  return carry ? `1${result}` : result;
+}
+
+function roundDecimalStringHalfAwayFromZero(
+  value: string,
+  decimals: number
+): string {
+  const [integerPart = '0', fractionPart = ''] = value.split('.');
+  const fractionPadded = fractionPart.padEnd(decimals + 1, '0');
+  const keptFraction = fractionPadded.slice(0, decimals);
+  const roundingDigit = fractionPadded.charAt(decimals);
+  let digits = `${integerPart}${keptFraction}`;
+
+  if (roundingDigit >= '5') {
+    digits = incrementDecimalDigits(digits);
+  }
+
+  const integerResult = digits.slice(0, digits.length - decimals) || '0';
+
+  return decimals > 0
+    ? `${integerResult}.${digits.slice(digits.length - decimals)}`
+    : integerResult;
 }
 
 export type FormatOptions = {

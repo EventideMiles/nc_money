@@ -181,7 +181,10 @@ class AccountController extends MoneyController {
       $year = $row['year'];
       $month = $row['month'];
 
-      // $balance is cast to float above, so it can never be null
+      // $balance/$running_balance are cast to float above, so they can never
+      // be null. This cast is the deliberate JSON-number transport boundary
+      // (Option A): storage and SQL SUM()s are exact DECIMAL; values become
+      // JSON numbers only here for the API/frontend.
       if (!is_null($year) && !is_null($month)) {
         $account['stats'][$year][$month] = [
           'value' => $balance,

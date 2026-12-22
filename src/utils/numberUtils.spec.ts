@@ -79,6 +79,28 @@ describe('NumberUtils', () => {
         NumberUtils.formatNumber(0.01, { invertedValue: true })
       ).to.be.equal('-0.01');
     });
+
+    it('should round a half-cent value away from zero', () => {
+      expect(NumberUtils.formatNumber(1.005, {})).to.be.equal('1.01');
+    });
+
+    it('should round 2.675 to 2.68', () => {
+      expect(NumberUtils.formatNumber(2.675, {})).to.be.equal('2.68');
+    });
+
+    it('should round a negative half-cent value away from zero', () => {
+      expect(NumberUtils.formatNumber(-1.005, {})).to.be.equal('-1.01');
+    });
+
+    it('should keep the stored 4-decimal value when 4 decimals are requested', () => {
+      expect(NumberUtils.formatNumber(1.005, { decimals: 4 })).to.be.equal(
+        '1.0050'
+      );
+    });
+
+    it('should round a repeating decimal to the display decimals', () => {
+      expect(NumberUtils.formatNumber(10 / 3, {})).to.be.equal('3.33');
+    });
   });
 
   describe('parseNumber', () => {

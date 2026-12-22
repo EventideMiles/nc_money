@@ -11,6 +11,7 @@ use OCA\Money\Db\Split;
 use OCA\Money\Db\SplitMapper;
 use OCA\Money\Db\TransactionMapper;
 use OCA\Money\Db\AccountMapper;
+use OCA\Money\Utils\MoneyString;
 
 use OCA\Money\AuditTrait;
 
@@ -80,8 +81,8 @@ class SplitService {
     $split->setDescription($description);
     $split->setTransactionId($transactionId);
     $split->setDestAccountId($destAccountId);
-    $split->setConvertRate($convertRate);
-    $split->setValue($value);
+    $split->setConvertRate(MoneyString::normalize($convertRate, 6));
+    $split->setValue(MoneyString::normalize($value, 4));
 
     $insertedSplit = $this->splitMapper->insert($split);
 
@@ -100,8 +101,8 @@ class SplitService {
       $split->setDescription($description);
       $split->setTransactionId($transactionId);
       $split->setDestAccountId($destAccountId);
-      $split->setConvertRate($convertRate);
-      $split->setValue($value);
+      $split->setConvertRate(MoneyString::normalize($convertRate, 6));
+      $split->setValue(MoneyString::normalize($value, 4));
 
       $updatedSplit = $this->splitMapper->update($split);
 

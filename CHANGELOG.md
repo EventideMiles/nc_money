@@ -6,11 +6,13 @@
 
 ### Changed
 
+- Money storage: `money_splits.value` and `money_splits.convert_rate` are now stored as exact `DECIMAL(19,4)` / `DECIMAL(19,6)` columns instead of floating point, so server-side SQL sums are exact decimal. The API and frontend JSON shapes are unchanged (still numbers at the boundary; supported `|value| < 10^15`, exact well beyond realistic amounts). Existing values with more than 4 decimal places (e.g. `10/3` expressions or 5+ dp CSV imports) are rounded to 4 decimal places on migration (half away from zero); a transaction that was balanced only via those sub-cent fractions can become genuinely unbalanced by up to 0.0003 and then appear in the Unbalanced view. `convert_rate` is now stored exactly too, but account balances still ignore it (semantics deliberately unchanged). Rollback: the change is cross-version compatible both ways (old code over the DECIMAL schema and new code over the old FLOAT schema both work); pre-upgrade DB backup + code revert remains the real rollback path.
 - Frontend typecheck: upgrade from TypeScript 4.9/vue-tsc 0.39 to TypeScript 5.9.3/vue-tsc 3.4.1, switch the project tsconfig to `moduleResolution: "bundler"` (so exports maps of `@nextcloud/vue`, `@nextcloud/dialogs` and `@nextcloud/router` resolve to real types), resolve the pre-existing type errors (86 at baseline), add `vite/client`, `OCA.Dashboard` and untyped `vue-select` / `vue-virtual-scroller` ambient typings, and re-enable the `check` CI job
 - Frontend lint: fix the pre-existing ESLint debt (169 problems at baseline; now 0 problems) without rule config disables, add a `*.vue` typing shim for type-aware linting and an ESLint-only `tsconfig.eslint.json` covering the config scripts, type the store proxy handlers, replace prop mutation with emit-based updates, and re-enable the `eslint` CI job
 
 ### Fixed
 
+- Money display: values with a half-cent fraction (e.g. `1.005`, `2.675`) now round half away from zero (`1.01`, `2.68`) instead of mis-rounding to `1.00` / `2.67` because of binary floating-point representation
 - Transaction import dialog no longer crashes on empty or ragged CSV files
 - Phantom unbalanced transactions caused by floating-point residue: detect unbalanced transactions with an absolute epsilon (`1e-6`) instead of exact zero, align the client balance check to the converted split values, and suppress a `-` sign on values that round to zero
 - `GET /book/{id}` and `GET /transaction/{id}` on a missing or foreign id return `404` instead of `500`

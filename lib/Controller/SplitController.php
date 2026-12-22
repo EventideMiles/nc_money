@@ -2,8 +2,11 @@
 
 namespace OCA\Money\Controller;
 
+use InvalidArgumentException;
 use OCP\IRequest;
 use OCP\IDBConnection;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\DataResponse;
 
 use OCA\Money\Controller\MoneyController;
 use OCA\Money\Service\SplitService;
@@ -36,9 +39,13 @@ class SplitController extends MoneyController {
    */
   #[NoAdminRequired]
   public function updateSplit($id, $transactionId, $destAccountId, $value, $convertRate, $description) {
-    return $this->handleNotFound(function() use ($id, $transactionId, $destAccountId, $value, $convertRate, $description) {
-      return $this->splitService->update($id, $transactionId, $destAccountId, $value, $convertRate, $description, $this->userId);
-    });
+    try {
+      return $this->handleNotFound(function() use ($id, $transactionId, $destAccountId, $value, $convertRate, $description) {
+        return $this->splitService->update($id, $transactionId, $destAccountId, $value, $convertRate, $description, $this->userId);
+      });
+    } catch (InvalidArgumentException $e) {
+      return new DataResponse(['message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
+    }
   }
 
   /**
@@ -49,9 +56,13 @@ class SplitController extends MoneyController {
    */
   #[NoAdminRequired]
   public function addSplit($transactionId, $destAccountId, $value, $convertRate, $description) {
-    return $this->handleNotFound(function() use ($transactionId, $destAccountId, $value, $convertRate, $description) {
-      return $this->splitService->create($transactionId, $destAccountId, $value, $convertRate, $description, $this->userId);
-    });
+    try {
+      return $this->handleNotFound(function() use ($transactionId, $destAccountId, $value, $convertRate, $description) {
+        return $this->splitService->create($transactionId, $destAccountId, $value, $convertRate, $description, $this->userId);
+      });
+    } catch (InvalidArgumentException $e) {
+      return new DataResponse(['message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
+    }
   }
 
   /**
