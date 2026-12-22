@@ -7,6 +7,7 @@
 - Tax categories on accounts: assign a Schedule C (Form 1040) line or excluded/balance-sheet category to an account from the account details header, stored in the existing `extraData` JSON field (no migration)
 - Schedule C summary view: per-year book report grouping income and expense accounts by tax category (with a two-digit line-prefix name fallback), cross-footing net profit and always showing an "Excluded from Schedule C" block for owner draws/member capital, estimated tax payments and sales tax payable
 - Schedule C summary CSV download: export the per-account yearly summary totals as a CSV with 2-decimal values and RFC4180 escaping
+- Signed Amount column in CSV import: the transaction import dialog now accepts a single signed `Amount` column (positive = money in, negative = money out) as an alternative to separate Credit/Debit columns; saved per-account column mappings round-trip the new column choice
 
 ### Changed
 

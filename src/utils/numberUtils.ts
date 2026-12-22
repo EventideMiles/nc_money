@@ -130,3 +130,31 @@ export type FormatOptions = {
   groupSeparator?: string;
   invertedValue?: boolean;
 };
+
+export type ImportTransactionValueInput = {
+  credit?: number;
+  debit?: number;
+  amount?: number;
+};
+
+/**
+ * Computes the transaction value fed to the import pipeline.
+ *
+ * Credit/Debit mode keeps the historic `-credit + debit` formula.
+ * Signed Amount mode treats a positive amount as money in (credit-equivalent)
+ * and a negative amount as money out (debit-equivalent), i.e. `-amount`.
+ */
+export function computeImportTransactionValue({
+  credit = 0.0,
+  debit = 0.0,
+  amount
+}: ImportTransactionValueInput): number {
+  if (amount !== undefined) {
+    return 0.0 - (!Number.isNaN(amount) ? amount : 0.0);
+  }
+
+  return (
+    -(!Number.isNaN(credit) ? credit : 0.0) +
+    (!Number.isNaN(debit) ? debit : 0.0)
+  );
+}

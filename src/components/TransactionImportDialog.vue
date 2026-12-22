@@ -185,7 +185,10 @@
 
   import { mdiUpload } from '@mdi/js';
 
-  import { NumberUtils } from '../utils/numberUtils';
+  import {
+    NumberUtils,
+    computeImportTransactionValue
+  } from '../utils/numberUtils';
   import { DateUtils } from '../utils/DateUtils';
 
   const transactionService = useTransactionService();
@@ -236,7 +239,8 @@
     credit: {
       name: t('money', 'Credit'),
       selectedColumn: null,
-      required: (columns) => !columns.debit.selectedColumn,
+      required: (columns) =>
+        !columns.debit.selectedColumn && !columns.amount.selectedColumn,
       parsedData: [],
       isValid: false,
       validator: (parsedData) => !Number.isNaN(parsedData),
@@ -245,7 +249,18 @@
     debit: {
       name: t('money', 'Debit'),
       selectedColumn: null,
-      required: (columns) => !columns.credit.selectedColumn,
+      required: (columns) =>
+        !columns.credit.selectedColumn && !columns.amount.selectedColumn,
+      parsedData: [],
+      isValid: false,
+      validator: (parsedData) => !Number.isNaN(parsedData),
+      parser: (line) => NumberUtils.parseNumber(line, decimalSeparator.value)
+    },
+    amount: {
+      name: t('money', 'Amount'),
+      selectedColumn: null,
+      required: (columns) =>
+        !columns.credit.selectedColumn && !columns.debit.selectedColumn,
       parsedData: [],
       isValid: false,
       validator: (parsedData) => !Number.isNaN(parsedData),
@@ -273,7 +288,15 @@
     account.value?.extraData.csvImport?.dateFormat ?? 'DD.MM.YYYY'
   );
 
+  function hasConflictingAmountSelection(): boolean {
+    return (
+      !!columns.amount.selectedColumn &&
+      (!!columns.credit.selectedColumn || !!columns.debit.selectedColumn)
+    );
+  }
+
   const isValid = computed(() => {
+    if (hasConflictingAmountSelection()) return false;
     return Object.values(columns).every((column) => columnIsValid(column));
   });
 
@@ -338,7 +361,10 @@
     if (
       !columns.date.selectedColumn ||
       !columns.description.selectedColumn ||
-      (!columns.credit.selectedColumn && !columns.debit.selectedColumn)
+      (!columns.credit.selectedColumn &&
+        !columns.debit.selectedColumn &&
+        !columns.amount.selectedColumn) ||
+      hasConflictingAmountSelection()
     )
       throw new Error('cannot import without selected columns');
 
@@ -346,12 +372,14 @@
 
     const transactionsToImport = [];
     for (const index of parsedData.value.keys()) {
-      const credit = columns.credit.parsedData[index] ?? 0.0;
-      const debit = columns.debit.parsedData[index] ?? 0.0;
-
-      const value =
-        -(!Number.isNaN(credit) ? credit : 0.0) +
-        (!Number.isNaN(debit) ? debit : 0.0);
+      const value = columns.amount.selectedColumn
+        ? computeImportTransactionValue({
+            amount: columns.amount.parsedData[index] ?? 0.0
+          })
+        : computeImportTransactionValue({
+            credit: columns.credit.parsedData[index] ?? 0.0,
+            debit: columns.debit.parsedData[index] ?? 0.0
+          });
 
       const date = columns.date.parsedData[index];
       if (!date) throw new Error('cannot import transaction without a date');
@@ -508,6 +536,7 @@
     updateColumnParsedDataForColumn(columns.comment);
     updateColumnParsedDataForColumn(columns.credit);
     updateColumnParsedDataForColumn(columns.debit);
+    updateColumnParsedDataForColumn(columns.amount);
   }
 
   function updateColumnParsedDataForColumn<T>(column: Column<T>): void {
@@ -562,6 +591,7 @@
     comment: Column<string>;
     credit: Column<number>;
     debit: Column<number>;
+    amount: Column<number>;
   };
 
   type Column<T> = {
