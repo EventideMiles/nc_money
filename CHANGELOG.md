@@ -10,6 +10,9 @@
 - Signed Amount column in CSV import: the transaction import dialog now accepts a single signed `Amount` column (positive = money in, negative = money out) as an alternative to separate Credit/Debit columns; saved per-account column mappings round-trip the new column choice
 - Schedule C summary quarterly periods: select a calendar quarter (`Q1`–`Q4`) or the full year in the tax summary view, computed purely from the existing monthly account stats (no backend change); quarter totals cross-foot to the full-year total
 - Estimated tax and sales-tax subtotals in the tax summary: estimated-tax accounts show recorded payments in the period plus the cumulative recorded balance at period end (labeled as recorded payments, not a computation of tax owed), and sales tax payable shows the net change in period and outstanding balance at period end (`collected − remitted to date`); gross collected vs remitted splits are not shown because monthly stats only store net flows
+- Tax categories: added Schedule C line 2 returns and allowances, line 10 commissions and fees, line 13 depreciation and section 179 expense deduction, and line 30 expenses for business use of home
+- Tax summary congruence warning: when an account type disagrees with its tax category section (for example an income-type account mapped to an expense line), the view shows a warning banner listing the affected accounts; totals math is unchanged
+- Ledger CSV export now includes a `tax_category` column per split, resolved from the account's `extraData` (empty when the account has no tax category or the stored value is malformed or unknown)
 
 ### Changed
 
@@ -28,6 +31,8 @@
 - `build/upload.js` operator-precedence fix (`(res.statusCode ?? 0) >= 400`) so a successful app store upload no longer throws
 - CSV exports: neutralize spreadsheet formula injection in ledger and tax summary CSV text fields (fields starting with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'`; the numeric `value` column is exempt so negative amounts are unchanged)
 - Tax summary view: uncategorized accounts are split into income and expense subtotals (income rows displayed inverted like the Income section) instead of one mixed-sign total
+- Tax summary: sales-tax subtotal sign now matches its `collected − remitted` label under natural balanced recording (collection credits the payable negative, remittance debits it positive, and the summarizer negates for display); excluded-block totals remain raw-signed
+- Tax summary CSV: income rows now print positive-inverted like the view, and the export appends Total income, Total expenses and Net profit rows; excluded, balance-sheet and uncategorized rows keep raw signs
 
 ## [0.33.2] - 2026-11-14
 

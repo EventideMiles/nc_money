@@ -15,7 +15,8 @@ export type TaxCategory = {
 /**
  * Schedule C (Form 1040) categories, verified against the 2025 and 2026 IRS
  * form line numbers:
- * - Income: line 1 gross receipts / sales, line 6 other income.
+ * - Income: line 1 gross receipts / sales, line 2 returns and allowances,
+ *   line 6 other income.
  * - Line 16 interest splits into 16a/16b/16c; line 20 rent or lease splits
  *   into 20a/20b; line 24 travel and meals splits into 24a travel and
  *   24b deductible meals; line 27b is other expenses.
@@ -27,6 +28,11 @@ export const TAX_CATEGORIES: Array<TaxCategory> = [
   {
     id: 'schc_01',
     label: t('money', 'Line 1: Gross receipts or sales'),
+    section: 'income'
+  },
+  {
+    id: 'schc_02',
+    label: t('money', 'Line 2: Returns and allowances'),
     section: 'income'
   },
   {
@@ -45,8 +51,21 @@ export const TAX_CATEGORIES: Array<TaxCategory> = [
     section: 'expense'
   },
   {
+    id: 'schc_10',
+    label: t('money', 'Line 10: Commissions and fees'),
+    section: 'expense'
+  },
+  {
     id: 'schc_11',
     label: t('money', 'Line 11: Contract labor'),
+    section: 'expense'
+  },
+  {
+    id: 'schc_13',
+    label: t(
+      'money',
+      'Line 13: Depreciation and section 179 expense deduction'
+    ),
     section: 'expense'
   },
   {
@@ -112,6 +131,11 @@ export const TAX_CATEGORIES: Array<TaxCategory> = [
   {
     id: 'schc_27',
     label: t('money', 'Line 27b: Other expenses'),
+    section: 'expense'
+  },
+  {
+    id: 'schc_30',
+    label: t('money', 'Line 30: Expenses for business use of home'),
     section: 'expense'
   },
   {
