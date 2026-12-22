@@ -20,6 +20,7 @@ export class NumberUtils {
     );
     const negativeValue = value < 0;
     const numberString = Math.abs(value).toFixed(decimals);
+    const isZero = Number(numberString) === 0;
 
     const decimalSplitParts = numberString.split('.');
     const beforeDecimal = decimalSplitParts[0];
@@ -36,7 +37,7 @@ export class NumberUtils {
       .join(groupSeparator);
 
     return `${
-      negativeValue != invertedValue && value !== 0 ? '-' : ''
+      negativeValue != invertedValue && !isZero ? '-' : ''
     }${groupedBeforeDecimal}${
       decimalDigits ? `${decimalSeparator}${decimalDigits}` : ''
     }`;

@@ -53,6 +53,32 @@ describe('NumberUtils', () => {
         '123456.79'
       );
     });
+
+    it('should suppress the sign when a tiny negative residue rounds to zero', () => {
+      expect(NumberUtils.formatNumber(-2.7755575615628914e-17, {})).to.be.equal(
+        '0.00'
+      );
+    });
+
+    it('should suppress the sign when a sub-cent negative value rounds to zero', () => {
+      expect(NumberUtils.formatNumber(-0.001, {})).to.be.equal('0.00');
+    });
+
+    it('should keep the sign for a genuine small negative value', () => {
+      expect(NumberUtils.formatNumber(-0.01, {})).to.be.equal('-0.01');
+    });
+
+    it('should suppress the sign for tiny negative residues when inverted', () => {
+      expect(
+        NumberUtils.formatNumber(-2.7755575615628914e-17, {
+          invertedValue: true
+        })
+      ).to.be.equal('0.00');
+
+      expect(
+        NumberUtils.formatNumber(0.01, { invertedValue: true })
+      ).to.be.equal('-0.01');
+    });
   });
 
   describe('parseNumber', () => {

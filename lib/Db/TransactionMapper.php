@@ -80,7 +80,10 @@ class TransactionMapper extends QBMapper {
       ->leftJoin('a', 'money_splits', 'b', 'b.transaction_id = a.id')
       ->where('a.user_id = :user_id')
       ->groupBy('a.id')
-      ->having('SUM(b.value * b.convert_rate) <> 0')
+      // Binary-float residue is ~1e-17..1e-14 at these magnitudes. 1e-6 sits
+      // safely above residue (incl. larger amounts) and 5000x below a half-cent,
+      // so no genuine imbalance is masked.
+      ->having('ABS(SUM(b.value * b.convert_rate)) > 0.000001')
       ->orderBy('a.date', 'DESC')
       ->addOrderBy('a.timestamp_added', 'DESC')
       ->addOrderBy('a.id', 'DESC')

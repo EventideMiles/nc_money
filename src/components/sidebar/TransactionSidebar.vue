@@ -226,7 +226,7 @@
   });
 
   const unbalancedValue = computed(() => {
-    return splits.value.reduce((v, s) => (v += s.value), 0.0);
+    return splits.value.reduce((v, s) => (v += s.value * s.convertRate), 0.0);
   });
 
   const isUnbalanced = computed(() => {

@@ -12,6 +12,7 @@
 ### Fixed
 
 - Transaction import dialog no longer crashes on empty or ragged CSV files
+- Phantom unbalanced transactions caused by floating-point residue: detect unbalanced transactions with an absolute epsilon (`1e-6`) instead of exact zero, align the client balance check to the converted split values, and suppress a `-` sign on values that round to zero
 
 ## [0.33.2] - 2026-11-14
 
