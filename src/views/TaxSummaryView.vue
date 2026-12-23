@@ -434,6 +434,23 @@
                 <CurrencyText :value="account.value" />
               </div>
             </div>
+            <div
+              v-if="category.balanceSheetAccounts.length"
+              class="mb-2"
+            >
+              <div class="flex justify-between font-semibold">
+                <span>{{ t('money', 'Balance sheet / other') }}</span>
+                <CurrencyText :value="category.balanceSheetTotal" />
+              </div>
+              <div
+                v-for="account in category.balanceSheetAccounts"
+                :key="account.id"
+                class="flex justify-between pl-4 text-sm"
+              >
+                <span>{{ account.name }}</span>
+                <CurrencyText :value="account.value" />
+              </div>
+            </div>
           </div>
         </section>
 
@@ -571,8 +588,14 @@
       );
       const expenseAccounts = category.accounts.filter(
         (account) =>
-          accountStore.getById(account.id)?.type !== AccountTypeType.INCOME
+          accountStore.getById(account.id)?.type === AccountTypeType.EXPENSE
       );
+      const balanceSheetAccounts = category.accounts.filter((account) => {
+        const type = accountStore.getById(account.id)?.type;
+        return (
+          type !== AccountTypeType.INCOME && type !== AccountTypeType.EXPENSE
+        );
+      });
       const sum = (accounts: Array<TaxSummaryAccount>): number =>
         accounts.reduce((total, account) => total + account.value, 0);
 
@@ -581,7 +604,9 @@
         incomeAccounts,
         incomeTotal: sum(incomeAccounts),
         expenseAccounts,
-        expenseTotal: sum(expenseAccounts)
+        expenseTotal: sum(expenseAccounts),
+        balanceSheetAccounts,
+        balanceSheetTotal: sum(balanceSheetAccounts)
       };
     })
   );

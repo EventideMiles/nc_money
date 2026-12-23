@@ -2,13 +2,14 @@
 
 namespace OCA\Money\Controller;
 
-use DateTimeImmutable;
+use InvalidArgumentException;
 use OCP\IRequest;
 use OCP\IDBConnection;
 
 use OCA\Money\Controller\MoneyController;
 use OCA\Money\Service\BookService;
 use OCA\Money\Service\NotFoundException;
+use OCA\Money\Utils\DateRange;
 use OCA\Money\Utils\LedgerCsv;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataDownloadResponse;
@@ -38,15 +39,14 @@ class ReportController extends MoneyController {
       return new DataResponse(['message' => $e->getMessage()], Http::STATUS_NOT_FOUND);
     }
 
-    $dateRange = $this->resolveDateRange($from, $to);
-    if ($dateRange === null) {
+    try {
+      [$fromDate, $toDate] = DateRange::resolve($from, $to);
+    } catch (InvalidArgumentException $e) {
       return new DataResponse(
-        ['message' => 'Invalid date range: "from" and "to" must be valid Y-m-d dates with from <= to'],
+        ['message' => $e->getMessage()],
         Http::STATUS_BAD_REQUEST
       );
     }
-
-    [$fromDate, $toDate] = $dateRange;
 
     $qb = $this->createLedgerQuery($id, $fromDate, $toDate);
     $result = $qb->executeQuery();
@@ -96,42 +96,6 @@ class ReportController extends MoneyController {
       ->setParameter('to_date', $to);
 
     return $qb;
-  }
-
-  /**
-   * @param mixed $from
-   * @param mixed $to
-   * @return array{0: string, 1: string}|null
-   */
-  private function resolveDateRange($from, $to) {
-    $year = (new DateTimeImmutable('now'))->format('Y');
-
-    if ($from === null || $from === '') {
-      $from = $year . '-01-01';
-    }
-    if ($to === null || $to === '') {
-      $to = $year . '-12-31';
-    }
-
-    if (!is_string($from) || !is_string($to)) {
-      return null;
-    }
-
-    if (!$this->isValidIsoDate($from) || !$this->isValidIsoDate($to) || $from > $to) {
-      return null;
-    }
-
-    return [$from, $to];
-  }
-
-  private function isValidIsoDate(string $value): bool {
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
-      return false;
-    }
-
-    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-    return $date !== false && $date->format('Y-m-d') === $value;
   }
 
 }

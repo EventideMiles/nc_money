@@ -31,6 +31,7 @@
 - `build/upload.js` operator-precedence fix (`(res.statusCode ?? 0) >= 400`) so a successful app store upload no longer throws
 - CSV exports: neutralize spreadsheet formula injection in ledger and tax summary CSV text fields (fields starting with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'`; the numeric `value` column is exempt so negative amounts are unchanged)
 - Tax summary view: uncategorized accounts are split into income and expense subtotals (income rows displayed inverted like the Income section) instead of one mixed-sign total
+- Tax summary view: uncategorized balance-sheet (asset/liability) accounts are shown in their own balance-sheet group instead of under Expenses
 - Tax summary: sales-tax subtotal sign now matches its `collected − remitted` label under natural balanced recording (collection credits the payable negative, remittance debits it positive, and the summarizer negates for display); excluded-block totals remain raw-signed
 - Tax summary CSV: income rows now print positive-inverted like the view, and the export appends Total income, Total expenses and Net profit rows; excluded, balance-sheet and uncategorized rows keep raw signs
 
