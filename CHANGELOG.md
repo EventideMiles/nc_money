@@ -34,6 +34,7 @@
 - Tax summary view: uncategorized balance-sheet (asset/liability) accounts are shown in their own balance-sheet group instead of under Expenses
 - Tax summary: sales-tax subtotal sign now matches its `collected − remitted` label under natural balanced recording (collection credits the payable negative, remittance debits it positive, and the summarizer negates for display); excluded-block totals remain raw-signed
 - Tax summary CSV: income rows now print positive-inverted like the view, and the export appends Total income, Total expenses and Net profit rows; excluded, balance-sheet and uncategorized rows keep raw signs
+- Build: PostCSS nested-CSS warnings resolved via tailwindcss/nesting + postcss-nesting (upstream nested rules now flattened at build time; output −529 bytes).
 
 ## [0.33.2] - 2026-11-14
 
